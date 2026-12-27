@@ -259,7 +259,7 @@ export const REVIEW_OUTCOME_META: Record<
 export const ROLE_LABELS: Record<Role, string> = {
   developer: "Developer",
   supervisor: "Supervisor",
-  pm: "Project manager",
+  lead: "Lead Developer",
 };
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
@@ -267,7 +267,7 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
     "Owns their execution: weekly plans, tasks, blockers, reviews, and ideas.",
   supervisor:
     "Non-technical oversight: reviews weekly plans, decides approval requests, and follows team signals.",
-  pm: "Runs the workspace and delivery: invites people, sets roles and rules, creates sprints, assigns responsibilities, and manages the board.",
+  lead: "Leads delivery and still builds: creates teams and sprints, runs the board, sets workspace rules, and owns weekly plans and tasks like a developer.",
 };
 
 export const TONE_CHIP: Record<GoalTone, string> = {

@@ -49,6 +49,7 @@ import {
   formatDateRange,
   relativeTime,
 } from "@/lib/format";
+import { isDeveloperRole } from "@/lib/permissions";
 import { useAppStore } from "@/lib/store";
 import type {
   Commitment,
@@ -104,7 +105,7 @@ export function PlanningView() {
   };
 
   const bundle =
-    sprint && user.role === "developer"
+    sprint && isDeveloperRole(user.role)
       ? getWeekPlanBundle(state, user.id, selectedWeek, sprint.id)
       : undefined;
   const reviewable = sprint
@@ -146,7 +147,7 @@ export function PlanningView() {
           <EmptyState
             icon={Flag}
             title="No active sprint to plan for"
-            description="When your project manager defines the next sprint and your responsibility in it, your planning space will open here."
+            description="When your lead developer defines the next sprint and your responsibility in it, your planning space will open here."
             action={
               <Link href="/board" className={buttonVariants({ variant: "secondary", size: "sm" })}>
                 Open the board
@@ -158,13 +159,13 @@ export function PlanningView() {
     );
   }
 
-  if (user.role !== "developer") {
+  if (!isDeveloperRole(user.role)) {
     return (
       <>
         <PageHeader
           eyebrow="My planning"
           title="Planning belongs to the developer."
-          description="Only developers shape and submit weekly plans. Supervisors review them in Approvals; project managers run the board."
+          description="Lead developers and developers shape and submit weekly plans. Supervisors review them in Approvals."
           actions={
             <Link href="/approvals?tab=plans" className={buttonVariants({ variant: "primary" })}>
               Open plan reviews

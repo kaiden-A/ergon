@@ -10,8 +10,9 @@
     "typecheck": "tsc --noEmit",
     "qa:tour": "node scripts/qa-tour.mjs",
     "qa:flow": "node scripts/qa-flow.mjs",
+    "qa:teams": "node scripts/qa-teams.mjs",
     "qa:theme": "node scripts/qa-theme.mjs",
-    "qa:migrate": "node scripts/qa-migrate.mjs"
+    "qa:autofill": "node scripts/qa-autofill.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

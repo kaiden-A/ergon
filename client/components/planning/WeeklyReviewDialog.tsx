@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, NotebookPen } from "lucide-react";
 import { ReviewOutcomePill } from "@/components/common/Meta";
+import { FillForMe } from "@/components/common/FillForMe";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,6 +21,7 @@ import {
   getReviewablePlans,
 } from "@/lib/domain";
 import type { ReviewablePlan } from "@/lib/domain";
+import { REVIEW_ROW_NOTE, suggestWeeklyReview } from "@/lib/drafts";
 import {
   REVIEW_OUTCOME_META,
   fmtDate,
@@ -262,6 +264,52 @@ function ReviewForm({
     }));
   };
 
+  const fillDraft = () => {
+    const suggestions = suggestWeeklyReview(state, plan.id, nextWeekLabel);
+    const rowsToNote = commitments.filter((commitment) => {
+      const row = rows[commitment.id];
+      return row && row.outcome !== "completed" && !row.note.trim();
+    });
+    const needsAccomplished = !answers.accomplished.trim();
+    const needsPrevented = !answers.prevented.trim();
+    const needsImprove = !answers.improve.trim();
+    if (
+      rowsToNote.length === 0 &&
+      !needsAccomplished &&
+      !needsPrevented &&
+      !needsImprove
+    ) {
+      toast.message("Everything is already filled.");
+      return;
+    }
+    if (rowsToNote.length > 0) {
+      setRows((current) => {
+        const next = { ...current };
+        for (const commitment of rowsToNote) {
+          const row = next[commitment.id];
+          if (!row) continue;
+          next[commitment.id] = {
+            ...row,
+            note: REVIEW_ROW_NOTE,
+            carryForward: nextWeekLabel ? true : row.carryForward,
+          };
+        }
+        return next;
+      });
+    }
+    if (needsAccomplished || needsPrevented || needsImprove) {
+      setAnswers((current) => ({
+        accomplished: current.accomplished.trim()
+          ? current.accomplished
+          : suggestions.accomplished,
+        prevented: current.prevented.trim() ? current.prevented : suggestions.prevented,
+        improve: current.improve.trim() ? current.improve : suggestions.improve,
+      }));
+    }
+    setShowErrors(false);
+    toast.success("Reflection draft filled. Check the outcomes, then save or submit.");
+  };
+
   const validateRows = () => {
     const missing = commitments.some((commitment) => {
       const row = rows[commitment.id];
@@ -316,6 +364,10 @@ function ReviewForm({
 
   return (
     <div className="space-y-7">
+      <FillForMe
+        onFill={fillDraft}
+        description="In a hurry? ERGON can draft the reflection and missing notes. Your words stay."
+      />
       <section>
         <div className="flex items-start justify-between gap-3">
           <div>

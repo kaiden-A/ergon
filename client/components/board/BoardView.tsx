@@ -50,11 +50,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/input";
 import {
   getActiveSprint,
+  getActiveTeam,
   getCurrentUser,
   getDevelopers,
   getObjectiveRows,
   getOpenBlockersForTask,
   getSprintDaysLeft,
+  getTeamSprints,
   getUser,
   getUserName,
 } from "@/lib/domain";
@@ -86,20 +88,21 @@ export function BoardView() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const actor = getCurrentUser(state);
-
+  const activeTeam = getActiveTeam(state);
+  const teamSprints = useMemo(() => getTeamSprints(state), [state]);
   const activeSprint = getActiveSprint(state);
   const sprintsSorted = useMemo(
     () =>
-      [...state.sprints].sort((a, b) => {
+      [...teamSprints].sort((a, b) => {
         if (a.status === "active") return -1;
         if (b.status === "active") return 1;
         return b.startDate.localeCompare(a.startDate);
       }),
-    [state.sprints],
+    [teamSprints],
   );
   const sprintParam = searchParams.get("sprint");
   const selectedSprint =
-    state.sprints.find((sprint) => sprint.id === sprintParam) ?? activeSprint;
+    teamSprints.find((sprint) => sprint.id === sprintParam) ?? activeSprint;
   const developers = useMemo(() => getDevelopers(state), [state]);
 
   const [assigneeFilter, setAssigneeFilter] = useState("all");
@@ -293,9 +296,13 @@ export function BoardView() {
     return (
       <>
         <PageHeader
-          eyebrow="Sprint board"
+          eyebrow={activeTeam ? `Sprint board · ${activeTeam.name}` : "Sprint board"}
           title="Define the destination."
-          description="There's no sprint yet. A project manager can create one, assign responsibilities, and let the team shape the journey."
+          description={
+            activeTeam
+              ? "There's no sprint yet. Create the first one for this team, assign responsibilities, and let the team shape the journey."
+              : "There's no team yet. Create a team in Workspace before creating its first sprint."
+          }
           actions={
             can(actor.role, "manage_sprints") ? (
               <Button variant="primary" onClick={() => updateParams({ newSprint: "1" })}>
@@ -335,7 +342,7 @@ export function BoardView() {
   return (
     <>
       <PageHeader
-        eyebrow={`${selectedSprint.code} · ${formatDateRange(selectedSprint.startDate, selectedSprint.endDate)}${isCompleted ? " · Completed" : daysLeft === 0 ? " · Closes today" : ` · ${daysLeft} days left`}`}
+        eyebrow={`${activeTeam?.name ?? "No team"} · ${selectedSprint.code} · ${formatDateRange(selectedSprint.startDate, selectedSprint.endDate)}${isCompleted ? " · Completed" : daysLeft === 0 ? " · Closes today" : ` · ${daysLeft} days left`}`}
         title="Board"
         description={
           isCompleted

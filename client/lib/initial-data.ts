@@ -12,8 +12,9 @@ import type {
 /**
  * A workspace with no work in it yet.
  *
- * One bootstrap project manager owns the workspace so the app is usable on first load:
- * they invite a supervisor and developers, run the board, and create the first sprint.
+ * One bootstrap lead developer owns the workspace so the app is usable on first load:
+ * they create their first team, then invite a supervisor and developers, run the board,
+ * and create the first sprint. There are no teams until the lead developer creates one.
  * Sprints, responsibilities, plans, commitments, tasks, approvals, blockers, reviews,
  * notifications, XP, achievements and history all start empty.
  */
@@ -229,12 +230,12 @@ const settings: Settings = {
   xpRules,
 };
 
-const pmUser: User = {
-  id: "usr_pm",
-  name: "Project Manager",
-  email: "pm@ergon.local",
-  role: "pm",
-  title: "Project manager",
+const leadUser: User = {
+  id: "usr_lead",
+  name: "Lead Developer",
+  email: "lead@ergon.local",
+  role: "lead",
+  title: "Lead Developer",
   avatarTone: "mint",
   timezone: "Asia/Kuala_Lumpur",
   notificationPrefs: { inApp: true, emailDigest: false },
@@ -243,22 +244,11 @@ const pmUser: User = {
 export function createEmptyData(): AppData {
   return {
     demoNow: DEMO_NOW,
-    currentUserId: pmUser.id,
-    team: {
-      id: "team_default",
-      name: "My team",
-      description: "",
-    },
-    users: [{ ...pmUser, notificationPrefs: { ...pmUser.notificationPrefs } }],
-    teamMembers: [
-      {
-        id: "tm_pm",
-        teamId: "team_default",
-        userId: pmUser.id,
-        teamRole: "lead",
-        joinedAt: "2027-01-04",
-      },
-    ],
+    currentUserId: leadUser.id,
+    teams: [],
+    activeTeamId: null,
+    users: [{ ...leadUser, notificationPrefs: { ...leadUser.notificationPrefs } }],
+    teamMembers: [],
     sprints: [],
     responsibilities: [],
     sprintIntents: [],
@@ -274,15 +264,7 @@ export function createEmptyData(): AppData {
     userAchievements: [],
     teamAchievements,
     xpTransactions: [],
-    streaks: [
-      {
-        userId: pmUser.id,
-        planningCount: 0,
-        reviewCount: 0,
-        bestPlanning: 0,
-        bestReview: 0,
-      },
-    ],
+    streaks: [],
     retrospectives: [],
     activity: [],
     settings,

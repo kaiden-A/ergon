@@ -1,5 +1,6 @@
 import {
   Award,
+  Building2,
   CalendarRange,
   ChartNoAxesColumn,
   ClipboardCheck,
@@ -34,6 +35,14 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/workspace",
+    label: "Workspace",
+    shortLabel: "Workspace",
+    icon: Building2,
+    group: "work",
+    description: "All teams and the active team context",
+  },
+  {
+    href: "/my-tasks",
     label: "My tasks",
     shortLabel: "Tasks",
     icon: PanelsTopLeft,
@@ -123,11 +132,9 @@ export function navItemForPath(pathname: string): NavItem | undefined {
 export function mobileNavForRole(role: Role): NavItem[] {
   const items = navForRole(role);
   const preferred =
-    role === "developer"
-      ? ["/", "/board", "/planning", "/approvals"]
-      : role === "supervisor"
-        ? ["/", "/board", "/approvals", "/insights"]
-        : ["/", "/board", "/insights", "/settings"];
+    role === "developer" || role === "lead"
+      ? ["/", "/workspace", "/board", "/planning", "/approvals"]
+      : ["/", "/workspace", "/board", "/approvals", "/insights"];
   return preferred
     .map((href) => items.find((item) => item.href === href))
     .filter((item): item is NavItem => Boolean(item));

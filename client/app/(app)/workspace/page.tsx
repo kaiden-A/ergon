@@ -1,5 +1,5 @@
-import { WorkspaceView } from "@/components/workspace/WorkspaceView";
+import { TeamsView } from "@/components/workspace/TeamsView";
 
 export default function WorkspacePage() {
-  return <WorkspaceView />;
+  return <TeamsView />;
 }

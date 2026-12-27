@@ -87,7 +87,7 @@ export function WorkspaceView() {
     return (
       <>
         <PageHeader
-          eyebrow="My workspace"
+          eyebrow="My tasks"
           title="Own the work."
           description="Responsibilities say what you're accountable for. Tasks are the work in motion."
         />
@@ -95,7 +95,7 @@ export function WorkspaceView() {
           <EmptyState
             icon={ListTodo}
             title="No active sprint yet"
-            description="When your project manager creates the next sprint and assigns responsibilities, your workspace will fill in here."
+            description="When your lead developer creates the next sprint and assigns responsibilities, your workspace will fill in here."
             action={
               <Link href="/board" className={buttonVariants({ variant: "secondary", size: "sm" })}>
                 Open the board

@@ -15,6 +15,11 @@ export type Permission =
   | "manage_gamification"
   | "start_retrospective";
 
+/** Lead developers are developers too: they plan, build, and raise requests. */
+export function isDeveloperRole(role: Role): boolean {
+  return role === "developer" || role === "lead";
+}
+
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   developer: [
     "view_workspace",
@@ -29,9 +34,13 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "review_plans",
     "decide_approvals",
   ],
-  pm: [
+  lead: [
+    "view_workspace",
+    "view_planning",
+    "view_approvals",
     "view_insights",
     "edit_tasks",
+    "create_approval_requests",
     "manage_sprints",
     "start_retrospective",
     "manage_settings",
@@ -56,36 +65,36 @@ export const PERMISSION_MATRIX: {
   {
     label: "Own weekly plans",
     description: "Shape commitments, submit them for review, and complete reflections.",
-    roles: { pm: false, supervisor: false, developer: true },
+    roles: { lead: true, supervisor: false, developer: true },
   },
   {
     label: "Edit and move sprint tasks",
     description: "Create tasks, move them across the board, and add updates.",
-    roles: { pm: true, supervisor: false, developer: true },
+    roles: { lead: true, supervisor: false, developer: true },
   },
   {
     label: "Run sprints and retrospectives",
     description: "Define sprint objectives, assign responsibilities, and open retrospectives.",
-    roles: { pm: true, supervisor: false, developer: false },
+    roles: { lead: true, supervisor: false, developer: false },
   },
   {
     label: "Review plans and decide approvals",
     description: "Approve, reject, or request changes on plans and approval requests.",
-    roles: { pm: false, supervisor: true, developer: false },
+    roles: { lead: false, supervisor: true, developer: false },
   },
   {
     label: "Raise approval requests",
     description: "Escalate scope, architecture, cost, or production changes for a decision.",
-    roles: { pm: false, supervisor: false, developer: true },
+    roles: { lead: true, supervisor: false, developer: true },
   },
   {
     label: "View team insights",
     description: "See participation, blockers, objectives, and retrospectives.",
-    roles: { pm: true, supervisor: true, developer: false },
+    roles: { lead: true, supervisor: true, developer: false },
   },
   {
     label: "Manage people, rules, and workspace",
-    description: "Invite members, assign roles, and configure schedules, sprint defaults, and XP.",
-    roles: { pm: true, supervisor: false, developer: false },
+    description: "Create teams, invite members, assign roles, and configure schedules and XP.",
+    roles: { lead: true, supervisor: false, developer: false },
   },
 ];

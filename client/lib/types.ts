@@ -1,4 +1,4 @@
-export type Role = "developer" | "supervisor" | "pm";
+export type Role = "developer" | "supervisor" | "lead";
 
 export type TaskStatus =
   | "backlog"
@@ -101,6 +101,7 @@ export interface Objective {
 
 export interface Sprint {
   id: string;
+  teamId: string;
   code: string;
   name: string;
   description: string;
@@ -326,6 +327,7 @@ export interface Achievement {
 
 export interface UserAchievement {
   id: string;
+  teamId: string;
   userId: string;
   achievementId: string;
   earnedAt: string;
@@ -366,6 +368,7 @@ export interface XpRule {
 
 export interface XpTransaction {
   id: string;
+  teamId: string;
   userId: string;
   ruleId: XpRuleId;
   amount: number;
@@ -376,6 +379,7 @@ export interface XpTransaction {
 }
 
 export interface Streak {
+  teamId: string;
   userId: string;
   planningCount: number;
   reviewCount: number;
@@ -417,6 +421,7 @@ export interface Retrospective {
 
 export interface ActivityEvent {
   id: string;
+  teamId?: string;
   at: string;
   actorId: string;
   kind: ActivityKind;
@@ -440,7 +445,8 @@ export interface Settings {
 export interface AppData {
   demoNow: string;
   currentUserId: string;
-  team: Team;
+  teams: Team[];
+  activeTeamId: string | null;
   users: User[];
   teamMembers: TeamMember[];
   sprints: Sprint[];

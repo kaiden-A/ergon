@@ -20,6 +20,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Progress, RingProgress } from "@/components/ui/progress";
 import {
   getActiveSprint,
+  getActiveTeam,
   getCommitmentsForPlan,
   getCurrentUser,
   getCurrentWeek,
@@ -36,6 +37,8 @@ import {
   getSprintProgress,
   getSprintWeeks,
   getStreak,
+  getTeamSprintIds,
+  getTeamSprints,
   getTeamUsers,
   getUser,
   getUserAchievements,
@@ -60,7 +63,7 @@ export function OverviewView() {
   const state = useAppStore();
   const user = getCurrentUser(state);
   if (user.role === "supervisor") return <SupervisorOverview />;
-  if (user.role === "pm") return <PmOverview />;
+  if (user.role === "lead") return <LeadOverview />;
   return <DeveloperOverview />;
 }
 
@@ -355,7 +358,7 @@ function DeveloperOverview() {
                 Focus
               </h2>
               <Link
-                href="/workspace"
+                href="/my-tasks"
                 className="rounded-md text-xs font-medium text-muted transition-colors hover:text-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
               >
                 All tasks
@@ -429,8 +432,9 @@ function SupervisorOverview() {
   const week = getCurrentWeek(sprint, state.demoNow);
   const previousWeek = week ? getPreviousWeek(sprint, week.weekStart) : undefined;
   const planQueue = getPendingPlanReviews(state, sprint);
+  const teamSprintIds = getTeamSprintIds(state, sprint.teamId);
   const pendingApprovals = state.approvals.filter(
-    (approval) => approval.status === "pending",
+    (approval) => approval.status === "pending" && teamSprintIds.has(approval.sprintId),
   );
   const openBlockers = getOpenBlockers(state, sprint.id);
   const planPart = week ? getPlanParticipation(state, sprint.id, week.weekStart) : undefined;
@@ -622,30 +626,44 @@ function WaitingRow({
 }
 
 // ---------------------------------------------------------------------------
-// Project manager
+// Lead developer
 // ---------------------------------------------------------------------------
 
-function PmOverview() {
+function LeadOverview() {
   const state = useAppStore();
+  const activeTeam = getActiveTeam(state);
+  const teamSprints = getTeamSprints(state);
   const sprint = getActiveSprint(state);
   const teamUsers = getTeamUsers(state);
   const developers = teamUsers.filter((member) => member.role === "developer").length;
   const supervisors = teamUsers.filter((member) => member.role === "supervisor").length;
-  const projectManagers = teamUsers.filter((member) => member.role === "pm").length;
-  const hasTeam = supervisors > 0 && developers > 0;
+  const leadDevelopers = teamUsers.filter((member) => member.role === "lead").length;
+  const hasTeamProfile = Boolean(activeTeam);
+  const hasPeople = supervisors > 0 && developers > 0;
   const rulesOn = state.settings.notificationRules.filter((rule) => rule.enabled).length;
   const xpOn = state.settings.xpRules.filter((rule) => rule.enabled).length;
   const daysLeft = sprint ? getSprintDaysLeft(sprint, state.demoNow) : 0;
   const planQueue = sprint ? getPendingPlanReviews(state, sprint) : [];
+  const teamSprintIds = getTeamSprintIds(state);
   const pendingApprovals = state.approvals.filter(
-    (approval) => approval.status === "pending",
+    (approval) => approval.status === "pending" && teamSprintIds.has(approval.sprintId),
   );
   const waitingTotal = planQueue.length + pendingApprovals.length;
   const openBlockers = sprint ? getOpenBlockers(state, sprint.id) : [];
   const sprintWeeks = sprint ? getSprintWeeks(sprint) : [];
 
-  const primaryHref = sprint ? "/board" : hasTeam ? "/board?newSprint=1" : "/settings?tab=team";
-  const primaryLabel = sprint ? "Open board" : hasTeam ? "New sprint" : "Invite your team";
+  const primaryHref = sprint
+    ? "/board"
+    : !hasTeamProfile || !hasPeople
+      ? "/settings?tab=team"
+      : "/board?newSprint=1";
+  const primaryLabel = sprint
+    ? "Open board"
+    : !hasTeamProfile
+      ? "Create your team"
+      : !hasPeople
+        ? "Invite your team"
+        : "New sprint";
 
   return (
     <>
@@ -655,7 +673,9 @@ function PmOverview() {
         description={
           sprint
             ? `${sprint.code} is in motion. Keep the board clear, unblock the team, and leave plan approvals to your supervisor.`
-            : "You run the workspace and the board. Invite your team, shape the first sprint, and leave approvals to your supervisor."
+            : !hasTeamProfile
+              ? "Start by creating your team. Then invite a supervisor and developers, shape the first sprint, and leave approvals to your supervisor."
+              : "You run the workspace and the board. Invite your team, shape the first sprint, and leave approvals to your supervisor."
         }
         actions={
           <Link href={primaryHref} className={buttonVariants({ variant: "primary" })}>
@@ -665,14 +685,14 @@ function PmOverview() {
         }
       />
 
-      {state.sprints.length === 0 ? <EmptyWorkspaceGuide /> : null}
+      {teamSprints.length === 0 ? <EmptyWorkspaceGuide /> : null}
 
       <section className="panel grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x" aria-label="Workspace summary">
         <div className="p-4 sm:p-5">
           <Stat
             label="Team members"
             value={`${teamUsers.length}`}
-            hint={`${developers} developer${developers === 1 ? "" : "s"} · ${supervisors} supervisor${supervisors === 1 ? "" : "s"} · ${projectManagers} PM${projectManagers === 1 ? "" : "s"}`}
+            hint={`${developers} developer${developers === 1 ? "" : "s"} · ${supervisors} supervisor${supervisors === 1 ? "" : "s"} · ${leadDevelopers} lead`}
           />
         </div>
         <div className="border-l border-line p-4 sm:border-l-0 sm:p-5">
@@ -786,9 +806,21 @@ function PmOverview() {
                 href="/settings?tab=team"
                 className="rounded-md text-xs font-medium text-muted transition-colors hover:text-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
               >
-                Manage
+                {hasTeamProfile ? "Manage" : "Create team"}
               </Link>
             </div>
+            {teamUsers.length === 0 ? (
+              <p className="mt-3 text-xs leading-relaxed text-muted">
+                No team yet. Create your team, then invite a supervisor and at least one
+                developer.{" "}
+                <Link
+                  href="/settings?tab=team"
+                  className="font-medium text-mint underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
+                >
+                  Create your team
+                </Link>
+              </p>
+            ) : (
             <ul className="mt-1">
               {teamUsers.map((member) => (
                 <li key={member.id} className="border-t border-line first:border-t-0">
@@ -816,6 +848,7 @@ function PmOverview() {
                 </li>
               ))}
             </ul>
+            )}
           </section>
         </div>
 
@@ -838,8 +871,8 @@ function PmOverview() {
             </h2>
             <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-muted">
               <li>
-                <span className="font-medium text-ink">Project manager (you):</span> workspace
-                setup, people, sprints, the board, and blockers.
+                <span className="font-medium text-ink">Lead developer (you):</span> workspace
+                setup, people, sprints, the board, plus your own plans and tasks.
               </li>
               <li>
                 <span className="font-medium text-ink">Supervisor:</span> reviews weekly plans
@@ -859,35 +892,39 @@ function PmOverview() {
 
 function EmptyWorkspaceGuide() {
   const state = useAppStore();
+  const activeTeam = getActiveTeam(state);
+  const teamSprints = getTeamSprints(state);
   const teamUsers = getTeamUsers(state);
   const supervisors = teamUsers.filter((member) => member.role === "supervisor").length;
   const developers = teamUsers.filter((member) => member.role === "developer").length;
-  const hasTeam = supervisors > 0 && developers > 0;
+  const hasTeamProfile = Boolean(activeTeam);
+  const hasPeople = supervisors > 0 && developers > 0;
   const steps = [
     {
-      title: "Invite your team",
+      title: "Create your team",
       description:
-        "Add a supervisor to review and approve, and at least one developer to own the work.",
-      done: hasTeam,
+        "Give the team a name and a one-line purpose. You become its lead developer.",
+      done: hasTeamProfile,
       href: "/settings?tab=team",
-      action: hasTeam ? "Team settings" : "Invite people",
+      action: hasTeamProfile ? "Team settings" : "Create team",
+    },
+    {
+      title: "Invite your people",
+      description: hasTeamProfile
+        ? "Add a supervisor to review and approve, and at least one developer to own the work."
+        : "Create the team first; invitations open as soon as it exists.",
+      done: hasPeople,
+      href: hasTeamProfile ? "/settings?tab=team" : null,
+      action: "Invite people",
     },
     {
       title: "Create the first sprint",
-      description: hasTeam
-        ? "As project manager, define the outcomes, dates, and each developer's responsibility."
-        : "Invite a developer first; a sprint needs at least one owner.",
-      done: state.sprints.length > 0,
-      href: hasTeam ? "/board?newSprint=1" : null,
+      description: hasPeople
+        ? "As lead developer, define the outcomes, dates, and each developer's responsibility."
+        : "Create the team and invite a developer first; a sprint needs at least one owner.",
+      done: teamSprints.length > 0,
+      href: hasPeople ? "/board?newSprint=1" : null,
       action: "Create first sprint",
-    },
-    {
-      title: "Supervisor reviews and approves",
-      description:
-        "Use View as to switch to your supervisor when a plan or request needs a decision. You keep running the board.",
-      done: false,
-      href: null,
-      action: null,
     },
   ] as const;
 
@@ -898,7 +935,8 @@ function EmptyWorkspaceGuide() {
         Your workspace is empty
       </h2>
       <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
-        Three steps to active delivery. Nothing is pre-filled — everything starts with your team.
+        Three steps to active delivery: create the team, invite your people, then shape the first
+        sprint. Nothing is pre-filled — everything starts with you.
       </p>
       <ol className="mt-4 grid gap-3 md:grid-cols-3">
         {steps.map((step, index) => (
@@ -977,8 +1015,8 @@ function NoSprintOverview() {
         title={`Hello, ${firstName(user.name)}.`}
         description={
           isSupervisor
-            ? "No sprint yet. Your project manager is still setting up the first one."
-            : "No sprint yet. Your project manager hasn't opened the first one."
+            ? "No sprint yet. Your lead developer is still setting up the first one."
+            : "No sprint yet. Your lead developer hasn't opened the first one."
         }
       />
       <div className="panel grid gap-4 p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start">
@@ -991,8 +1029,8 @@ function NoSprintOverview() {
           </h2>
           <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-muted">
             {isSupervisor
-              ? "Your project manager sets the sprint outcomes and assigns responsibilities. When developers submit weekly plans, they will appear here for your review, alongside any approval requests."
-              : "When your project manager creates the first sprint and assigns your responsibility, it will appear here. Until then, you can update your profile and notification preferences."}
+              ? "Your lead developer sets the sprint outcomes and assigns responsibilities. When developers submit weekly plans, they will appear here for your review, alongside any approval requests."
+              : "When your lead developer creates the first sprint and assigns your responsibility, it will appear here. Until then, you can update your profile and notification preferences."}
           </p>
           {isSupervisor ? (
             <p className="mt-3 text-xs text-faint">

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FillForMe } from "@/components/common/FillForMe";
 import {
   Dialog,
   DialogContent,
@@ -15,10 +16,12 @@ import {
   getCurrentUser,
   getUserName,
 } from "@/lib/domain";
+import { suggestApprovalRequest } from "@/lib/drafts";
 import {
   APPROVAL_KIND_LABELS,
   TASK_STATUS_META,
 } from "@/lib/format";
+import { isDeveloperRole } from "@/lib/permissions";
 import { useAppStore } from "@/lib/store";
 import type { Approval, ApprovalKind, Task } from "@/lib/types";
 
@@ -81,7 +84,7 @@ function ApprovalRequestForm({
     ? state.tasks.filter(
         (task) =>
           task.sprintId === sprint.id &&
-          (actor.role === "developer" ? task.assigneeId === actor.id : true),
+          (isDeveloperRole(actor.role) ? task.assigneeId === actor.id : true),
       )
     : [];
 
@@ -100,6 +103,35 @@ function ApprovalRequestForm({
   const [effort, setEffort] = useState(source?.effort ?? "");
   const [relatedTaskId, setRelatedTaskId] = useState(defaultRelatedTaskId);
   const [error, setError] = useState("");
+
+  const fillDraft = () => {
+    const suggestion = suggestApprovalRequest(sourceTask);
+    const needsTitle = !title.trim();
+    const needsDescription = !description.trim();
+    const needsReason = !reason.trim();
+    const needsImpact = !impact.trim();
+    const needsEffort = !effort.trim();
+    const needsTask = !relatedTaskId && Boolean(suggestion.relatedTaskId);
+    if (
+      !needsTitle &&
+      !needsDescription &&
+      !needsReason &&
+      !needsImpact &&
+      !needsEffort &&
+      !needsTask
+    ) {
+      toast.message("Everything is already filled.");
+      return;
+    }
+    if (needsTitle) setTitle(suggestion.title);
+    if (needsDescription) setDescription(suggestion.description);
+    if (needsReason) setReason(suggestion.reason);
+    if (needsImpact) setImpact(suggestion.impact);
+    if (needsEffort) setEffort(suggestion.effort);
+    if (needsTask) setRelatedTaskId(suggestion.relatedTaskId);
+    if (error) setError("");
+    toast.success("Request draft filled. Edit anything you like.");
+  };
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -127,8 +159,8 @@ function ApprovalRequestForm({
     }
     toast.success(
       prefillApproval
-        ? "Revised request sent. Your lead has been notified."
-        : "Request sent. Your lead has been notified.",
+        ? "Revised request sent. Your supervisor has been notified."
+        : "Request sent. Your supervisor has been notified.",
     );
     if (result.id) {
       // The parent uses this to select the new request and clear the "new" URL flag.
@@ -153,6 +185,7 @@ function ApprovalRequestForm({
       </div>
 
       <form onSubmit={submit} className="max-h-[68vh] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+        <FillForMe onFill={fillDraft} />
         {prefillApproval ? (
           <div className="rounded-xl border border-amber/20 bg-amber/[0.05] px-3.5 py-3 text-xs leading-relaxed text-muted">
             <span className="font-medium text-ink">Previous feedback is preserved in history.</span>{" "}
@@ -276,7 +309,7 @@ function ApprovalRequestForm({
           </div>
         ) : null}
 
-        {relatedTaskId && actor.role === "developer" ? (
+        {relatedTaskId && isDeveloperRole(actor.role) ? (
           <p className="text-[11px] leading-relaxed text-faint">
             For{" "}
             <span className="text-muted">

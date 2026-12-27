@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FillForMe } from "@/components/common/FillForMe";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +19,7 @@ import {
   getUser,
 } from "@/lib/domain";
 import { addDaysISO, dateOnly, fmtDate } from "@/lib/format";
+import { suggestResponsibility, suggestSprintDetails } from "@/lib/drafts";
 import { useAppStore } from "@/lib/store";
 import { cn, newId } from "@/lib/utils";
 
@@ -137,6 +139,82 @@ function SprintWizardBody({ onDone }: { onDone: () => void }) {
     if (error) setError("");
   };
 
+  const fillDraft = () => {
+    const suggestions = suggestSprintDetails(state, activeSprint);
+    const needsName = !name.trim();
+    const needsDescription = !description.trim();
+    const needsObjectives =
+      objectives.some((item) => !item.title.trim()) ||
+      objectives.length < suggestions.objectives.length;
+    const needsAssignments = assignments.some(
+      (item) =>
+        item.enabled &&
+        Boolean(getUser(state, item.userId)) &&
+        (!item.title.trim() || !item.summary.trim() || !item.expectations.trim()),
+    );
+
+    if (!needsName && !needsDescription && !needsObjectives && !needsAssignments) {
+      toast.message("Everything is already filled.");
+      return;
+    }
+
+    if (needsName) setName(suggestions.name);
+    if (needsDescription) setDescription(suggestions.description);
+    if (needsObjectives) {
+      setObjectives((current) => {
+        const next = current.map((item) => ({ ...item }));
+        const used = new Set(
+          next
+            .filter((item) => item.title.trim())
+            .map((item) => item.title.trim().toLowerCase()),
+        );
+        for (const item of next) {
+          if (item.title.trim()) continue;
+          const suggestion = suggestions.objectives.find(
+            (candidate) => !used.has(candidate.title.toLowerCase()),
+          );
+          if (!suggestion) break;
+          item.title = suggestion.title;
+          if (!item.description.trim()) item.description = suggestion.description;
+          used.add(suggestion.title.toLowerCase());
+        }
+        while (next.length < suggestions.objectives.length) {
+          const suggestion = suggestions.objectives.find(
+            (candidate) => !used.has(candidate.title.toLowerCase()),
+          );
+          if (!suggestion) break;
+          next.push({
+            id: newId("objdraft"),
+            title: suggestion.title,
+            description: suggestion.description,
+          });
+          used.add(suggestion.title.toLowerCase());
+        }
+        return next;
+      });
+    }
+    if (needsAssignments) {
+      setAssignments((current) =>
+        current.map((item, index) => {
+          if (!item.enabled) return item;
+          const developer = getUser(state, item.userId);
+          if (!developer) return item;
+          const suggestion = suggestResponsibility(developer, index);
+          return {
+            ...item,
+            title: item.title.trim() ? item.title : suggestion.title,
+            summary: item.summary.trim() ? item.summary : suggestion.summary,
+            expectations: item.expectations.trim()
+              ? item.expectations
+              : suggestion.expectations,
+          };
+        }),
+      );
+    }
+    if (error) setError("");
+    toast.success("Draft filled. Edit anything you like, then continue.");
+  };
+
   const goNext = () => {
     if (step === 1) {
       if (name.trim().length < 3) {
@@ -159,7 +237,7 @@ function SprintWizardBody({ onDone }: { onDone: () => void }) {
       if (enabledAssignments.length === 0) {
         setError(
           developers.length === 0
-            ? "No developers on the team yet. Invite a developer from Settings → Team, then come back to create the sprint."
+            ? "No developers on the team yet. Create a team and invite a developer from Settings → Team, then come back to create the sprint."
             : "Assign at least one responsibility.",
         );
         return;
@@ -239,6 +317,12 @@ function SprintWizardBody({ onDone }: { onDone: () => void }) {
           );
         })}
       </div>
+
+      <FillForMe
+        onFill={fillDraft}
+        description="In a hurry? ERGON can draft the empty boxes. Anything you typed stays."
+        className="mx-5 mt-3.5 shrink-0 sm:mx-6"
+      />
 
       <div
         ref={scrollRef}
@@ -373,8 +457,8 @@ function SprintWizardBody({ onDone }: { onDone: () => void }) {
               <div className="rounded-xl border border-amber/25 bg-amber/[0.06] px-3.5 py-3">
                 <p className="text-xs font-medium text-ink">No developers on the team yet</p>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
-                  A sprint needs at least one developer to own a responsibility. Invite a
-                  developer from Settings → Team, then come back here.
+                  A sprint needs at least one developer to own a responsibility. Create a team
+                  and invite a developer from Settings → Team, then come back here.
                 </p>
               </div>
             ) : null}

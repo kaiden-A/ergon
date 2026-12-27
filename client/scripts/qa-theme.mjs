@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+﻿import { chromium } from "playwright";
 import fs from "node:fs";
 import path from "node:path";
 import { launchOptions } from "./lib/browser.mjs";
@@ -15,6 +15,14 @@ await context.addInitScript(() => {
     window.localStorage.setItem(
       "ergon-mock-v2",
       JSON.stringify({ state: { currentUserId: "usr_aisyah", demoNow: "2099-01-01T00:00:00" }, version: 1 }),
+    );
+    window.localStorage.setItem(
+      "ergon-mock-v3",
+      JSON.stringify({ state: { team: { id: "team_old", name: "Old Team" } }, version: 2 }),
+    );
+    window.localStorage.setItem(
+      "ergon-mock-v4",
+      JSON.stringify({ state: { team: { id: "team_old", name: "Old Team" } }, version: 1 }),
     );
     window.localStorage.setItem("ergon-mock-v1", "legacy");
     window.localStorage.setItem("ergon-theme", "light");
@@ -59,17 +67,25 @@ ok((await currentTheme()) === "dark", "First visit defaults to Night Shift (dark
 const legacyAfterLoad = await page.evaluate(() => ({
   v1: window.localStorage.getItem("ergon-mock-v1"),
   v2: window.localStorage.getItem("ergon-mock-v2"),
+  v3: window.localStorage.getItem("ergon-mock-v3"),
+  v4: window.localStorage.getItem("ergon-mock-v4"),
   theme: window.localStorage.getItem("ergon-theme"),
 }));
 ok(
-  legacyAfterLoad.v1 === null && legacyAfterLoad.v2 === null && legacyAfterLoad.theme === null,
-  "Legacy seeded data and theme keys are cleaned up on load",
+  legacyAfterLoad.v1 === null &&
+    legacyAfterLoad.v2 === null &&
+    legacyAfterLoad.v3 === null &&
+    legacyAfterLoad.v4 === null &&
+    legacyAfterLoad.theme === null,
+  "Legacy workspace data and theme keys are cleaned up on load",
 );
 
 let main = await page.locator("main").innerText();
 ok(
-  main.includes("Delivery overview") && main.includes("Your workspace is empty"),
-  "Legacy edits are ignored; the workspace opens empty as the project manager",
+  main.includes("Delivery overview") &&
+    main.includes("Your workspace is empty") &&
+    main.includes("Create your team"),
+  "Legacy edits are ignored; the workspace opens empty with team creation first",
 );
 
 await page.getByRole("button", { name: "Switch to light mode" }).click();
@@ -82,6 +98,7 @@ ok(
 
 await shot("light-empty-overview");
 for (const [name, route] of [
+  ["light-empty-workspace", "/workspace"],
   ["light-empty-board", "/board"],
   ["light-empty-insights", "/insights"],
   ["light-empty-achievements", "/achievements"],
@@ -107,3 +124,4 @@ ok((await currentTheme()) === "dark", "Theme button switches back to dark mode")
 console.log(`\nErrors captured: ${errors.length}`);
 for (const error of errors) console.log(error);
 await browser.close();
+

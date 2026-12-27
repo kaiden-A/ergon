@@ -47,6 +47,7 @@ import {
   getResponsibilitiesForUser,
   getSprintWeeks,
   getTask,
+  getTeamSprintIds,
   getUser,
 } from "@/lib/domain";
 import {
@@ -58,7 +59,7 @@ import {
   formatDateRange,
   relativeTime,
 } from "@/lib/format";
-import { can } from "@/lib/permissions";
+import { can, isDeveloperRole } from "@/lib/permissions";
 import { useAppStore } from "@/lib/store";
 import type {
   Approval,
@@ -87,7 +88,7 @@ const KIND_TONE: Record<ApprovalKind, GoalTone> = {
 
 function defaultTabFor(role: Role): ApprovalsTab {
   if (role === "supervisor") return "plans";
-  if (role === "developer") return "requests";
+  if (isDeveloperRole(role)) return "requests";
   return "history";
 }
 
@@ -143,8 +144,10 @@ export function ApprovalsView() {
           plan.weekStart === currentWeek?.weekStart,
       )
     : [];
+  const teamSprintIds = getTeamSprintIds(state);
   const pendingApprovals = state.approvals.filter(
-    (approval) => approval.status === "pending",
+    (approval) =>
+      approval.status === "pending" && teamSprintIds.has(approval.sprintId),
   );
   const ownChanges = state.plans.filter(
     (plan) => plan.userId === user.id && plan.status === "changes_requested",
@@ -152,17 +155,18 @@ export function ApprovalsView() {
   const ownOpenApprovals = state.approvals.filter(
     (approval) =>
       approval.requesterId === user.id &&
+      teamSprintIds.has(approval.sprintId) &&
       ["pending", "changes_requested"].includes(approval.status),
   ).length;
 
   const plansActionCount =
-    user.role === "developer" ? ownChanges : pendingPlans.length;
+    isDeveloperRole(user.role) ? ownChanges : pendingPlans.length;
   const requestsActionCount =
-    user.role === "developer" ? ownOpenApprovals : pendingApprovals.length;
+    isDeveloperRole(user.role) ? ownOpenApprovals : pendingApprovals.length;
   const headerDescription =
     user.role === "supervisor"
       ? "Review plans for alignment and decide scope changes."
-      : user.role === "developer"
+      : isDeveloperRole(user.role)
         ? "Your plans, requests, and decisions."
         : "Decision record.";
 
@@ -200,16 +204,16 @@ export function ApprovalsView() {
   const reviseApproval = reviseApprovalId
     ? state.approvals.find((approval) => approval.id === reviseApprovalId)
     : undefined;
-  const newDialogOpen = newParam && user.role === "developer";
+  const newDialogOpen = newParam && isDeveloperRole(user.role);
 
   const plansQueueLabel =
-    user.role === "developer"
+    isDeveloperRole(user.role)
       ? ownChanges > 0
         ? `${ownChanges} plan${ownChanges === 1 ? "" : "s"} need your attention`
         : "No changes requested"
       : `${pendingPlans.length} plan${pendingPlans.length === 1 ? "" : "s"} awaiting review`;
   const requestsQueueLabel =
-    user.role === "developer"
+    isDeveloperRole(user.role)
       ? `${ownOpenApprovals} request${ownOpenApprovals === 1 ? "" : "s"} in flight`
       : `${pendingApprovals.length} pending decision${pendingApprovals.length === 1 ? "" : "s"}`;
 
@@ -220,7 +224,7 @@ export function ApprovalsView() {
         title="Approvals"
         description={headerDescription}
         actions={
-          user.role === "developer" ? (
+          isDeveloperRole(user.role) ? (
             <Button variant="primary" onClick={openNewRequest}>
               <Plus aria-hidden="true" />
               New approval request
@@ -365,7 +369,7 @@ function PlansTab({
       if (!plan) continue;
       const commitments = getCommitmentsForPlan(state, plan.id);
       const status = getPlanStatus(plan, commitments);
-      if (user.role === "developer") {
+      if (isDeveloperRole(user.role)) {
         if (developer.id !== user.id) continue;
       } else if (!["submitted", "changes_requested", "approved"].includes(status)) {
         continue;
@@ -389,7 +393,7 @@ function PlansTab({
 
   const idEntry = useMemo(() => {
     if (!idPlan || idPlan.sprintId !== sprint.id) return undefined;
-    if (user.role === "developer" && idPlan.userId !== user.id) return undefined;
+    if (isDeveloperRole(user.role) && idPlan.userId !== user.id) return undefined;
     if (selectedWeek && idPlan.weekStart !== selectedWeek.weekStart) return undefined;
     const developer = getUser(state, idPlan.userId);
     if (!developer) return undefined;
@@ -447,7 +451,7 @@ function PlansTab({
           </span>
         </div>
         <p className="text-[11.5px] leading-relaxed text-muted">
-          {user.role === "developer"
+          {isDeveloperRole(user.role)
             ? "This is your plan as it stands and the feedback attached to it."
             : participation
               ? `${participation.submitted} of ${participation.total} developers submitted · ${participation.approved} approved · ${notSubmitted.length} not yet submitted`
@@ -460,14 +464,14 @@ function PlansTab({
         <aside className="panel-raised h-fit p-3">
           <div className="flex items-center justify-between gap-2 px-1.5 pb-2 pt-1">
             <p className="eyebrow">
-              {user.role === "developer" ? "Your plan" : "Submitted plans"}
+              {isDeveloperRole(user.role) ? "Your plan" : "Submitted plans"}
             </p>
             <span className="font-mono text-[10px] text-faint">{entries.length}</span>
           </div>
 
           {entries.length === 0 ? (
             <p className="rounded-xl border border-dashed border-line px-3 py-4 text-[11.5px] leading-relaxed text-faint">
-              {user.role === "developer"
+              {isDeveloperRole(user.role)
                 ? `No plan has been started for ${selectedWeek.label} yet.`
                 : `No plans were submitted for ${selectedWeek.label}.`}
             </p>
@@ -570,17 +574,17 @@ function PlansTab({
             <EmptyState
               icon={ClipboardIcon}
               title={
-                user.role === "developer"
+                isDeveloperRole(user.role)
                   ? `No plan for ${selectedWeek.label} yet`
                   : `Nothing to review in ${selectedWeek.label}`
               }
               description={
-                user.role === "developer"
+                isDeveloperRole(user.role)
                   ? "Start shaping your commitments. Once you submit, the plan and your lead's feedback will live here."
                   : "Submitted plans will appear here. The “Not yet submitted” list is a nudge, not a verdict."
               }
               action={
-                user.role === "developer" ? (
+                isDeveloperRole(user.role) ? (
                   <Link
                     href={`/planning?week=${selectedWeek.weekStart}`}
                     className={buttonVariants({ variant: "primary", size: "sm" })}
@@ -839,7 +843,7 @@ function PlanReviewDetail({
         </form>
       ) : null}
 
-      {user.role === "developer" && plan.status === "changes_requested" ? (
+      {isDeveloperRole(user.role) && plan.status === "changes_requested" ? (
         <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-amber/25 bg-amber/[0.055] p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2.5">
             <MessageSquare className="mt-0.5 size-4 shrink-0 text-amber" aria-hidden="true" />
@@ -858,7 +862,7 @@ function PlanReviewDetail({
         </div>
       ) : null}
 
-      {user.role === "developer" && ["draft", "not_started", "submitted"].includes(plan.status) ? (
+      {isDeveloperRole(user.role) && ["draft", "not_started", "submitted"].includes(plan.status) ? (
         <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-line bg-tint/[0.035] p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs leading-relaxed text-muted">
             {plan.status === "submitted"
@@ -899,8 +903,11 @@ function RequestsTab({
 }) {
   const state = useAppStore();
   const approvals = useMemo(() => {
-    const scoped = state.approvals.filter((approval) =>
-      user.role === "developer" ? approval.requesterId === user.id : true,
+    const teamSprintIds = getTeamSprintIds(state);
+    const scoped = state.approvals.filter(
+      (approval) =>
+        teamSprintIds.has(approval.sprintId) &&
+        (isDeveloperRole(user.role) ? approval.requesterId === user.id : true),
     );
     const rank: Record<string, number> = {
       pending: 0,
@@ -913,7 +920,7 @@ function RequestsTab({
         (rank[a.status] ?? 9) - (rank[b.status] ?? 9) ||
         b.submittedAt.localeCompare(a.submittedAt),
     );
-  }, [state.approvals, user.id, user.role]);
+  }, [state, user.id, user.role]);
 
   const selected =
     approvals.find((approval) => approval.id === idParam) ?? approvals[0];
@@ -923,12 +930,12 @@ function RequestsTab({
       <aside className="panel-raised h-fit p-3">
         <div className="flex items-center justify-between gap-2 px-1.5 pb-2 pt-1">
           <p className="eyebrow">
-            {user.role === "developer" ? "Your requests" : "All requests"}
+            {isDeveloperRole(user.role) ? "Your requests" : "All requests"}
           </p>
           <span className="font-mono text-[10px] text-faint">{approvals.length}</span>
         </div>
 
-        {user.role === "developer" ? (
+        {isDeveloperRole(user.role) ? (
           <Button variant="secondary" size="sm" className="mb-2 w-full" onClick={onNew}>
             <Plus aria-hidden="true" />
             New approval request
@@ -937,7 +944,7 @@ function RequestsTab({
 
         {approvals.length === 0 ? (
           <p className="rounded-xl border border-dashed border-line px-3 py-4 text-[11.5px] leading-relaxed text-faint">
-            {user.role === "developer"
+            {isDeveloperRole(user.role)
               ? "Nothing here yet. If a change needs a conversation about scope, cost, architecture, risk, or a significant new feature, raise it."
               : "No approval requests have been raised in this sprint yet."}
           </p>
@@ -1004,14 +1011,14 @@ function RequestsTab({
         <div className="panel-raised">
           <EmptyState
             icon={ShieldCheck}
-            title={user.role === "developer" ? "No approval requests" : "No requests to decide"}
+            title={isDeveloperRole(user.role) ? "No approval requests" : "No requests to decide"}
             description={
-              user.role === "developer"
+              isDeveloperRole(user.role)
                 ? "Most work never comes here. Use a request only when the scope, architecture, cost, production risk, or a significant new feature needs a shared decision."
                 : "When a developer proposes something that changes scope, architecture, cost, or production risk, it will show up here with the reasoning attached."
             }
             action={
-              user.role === "developer" ? (
+              isDeveloperRole(user.role) ? (
                 <Button variant="primary" size="sm" onClick={onNew}>
                   <Plus aria-hidden="true" />
                   New approval request
@@ -1063,9 +1070,9 @@ function ApprovalDetail({
     setError("");
   };
 
-  const pendingForDeveloper = user.role === "developer" && approval.status === "pending";
+  const pendingForDeveloper = isDeveloperRole(user.role) && approval.status === "pending";
   const canRevise =
-    user.role === "developer" &&
+    isDeveloperRole(user.role) &&
     ["changes_requested", "rejected"].includes(approval.status);
 
   return (

@@ -11,7 +11,8 @@
     "typecheck": "npm --prefix client run typecheck",
     "qa:tour": "npm --prefix client run qa:tour",
     "qa:flow": "npm --prefix client run qa:flow",
+    "qa:teams": "npm --prefix client run qa:teams",
     "qa:theme": "npm --prefix client run qa:theme",
-    "qa:migrate": "npm --prefix client run qa:migrate"
+    "qa:autofill": "npm --prefix client run qa:autofill"
   }
 }

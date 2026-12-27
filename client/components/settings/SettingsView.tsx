@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
+import { FillForMe } from "@/components/common/FillForMe";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -33,12 +34,15 @@ import { Switch } from "@/components/ui/switch";
 import {
   LEVEL_THRESHOLDS,
   LEVEL_TITLES,
+  getActiveSprint,
+  getActiveTeam,
   getCurrentUser,
   getDevelopers,
-  getProjectManagers,
+  getLeadDevelopers,
   getSupervisors,
   getTeamUsers,
 } from "@/lib/domain";
+import { suggestInvite, suggestTeam } from "@/lib/drafts";
 import {
   ROLE_DESCRIPTIONS,
   ROLE_LABELS,
@@ -61,16 +65,16 @@ interface TabConfig {
   label: string;
   shortLabel: string;
   icon: LucideIcon;
-  pmOnly?: boolean;
+  leadOnly?: boolean;
 }
 
 const ALL_TABS: TabConfig[] = [
   { value: "profile", label: "Profile", shortLabel: "Profile", icon: UserRound },
   { value: "notifications", label: "Notifications", shortLabel: "Notifications", icon: BellRing },
-  { value: "team", label: "Team", shortLabel: "Team", icon: Users, pmOnly: true },
-  { value: "sprints", label: "Sprint defaults", shortLabel: "Sprints", icon: CalendarDays, pmOnly: true },
-  { value: "gamification", label: "Gamification", shortLabel: "XP rules", icon: Zap, pmOnly: true },
-  { value: "roles", label: "Roles & permissions", shortLabel: "Roles", icon: ShieldCheck, pmOnly: true },
+  { value: "team", label: "Team", shortLabel: "Team", icon: Users, leadOnly: true },
+  { value: "sprints", label: "Sprint defaults", shortLabel: "Sprints", icon: CalendarDays, leadOnly: true },
+  { value: "gamification", label: "Gamification", shortLabel: "XP rules", icon: Zap, leadOnly: true },
+  { value: "roles", label: "Roles & permissions", shortLabel: "Roles", icon: ShieldCheck, leadOnly: true },
 ];
 
 const DAY_OPTIONS = [
@@ -105,7 +109,7 @@ const ROLE_ICON: Record<Role, LucideIcon> = {
   pm: Briefcase,
 };
 
-const ROLE_ORDER: Role[] = ["pm", "supervisor", "developer"];
+const ROLE_ORDER: Role[] = ["lead", "supervisor", "developer"];
 
 export function SettingsView() {
   const state = useAppStore();
@@ -113,13 +117,14 @@ export function SettingsView() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const user = getCurrentUser(state);
-  const isPm = user.role === "pm";
+  const activeTeam = getActiveTeam(state);
+  const isLead = user.role === "lead";
 
-  const visibleTabs = ALL_TABS.filter((tab) => !tab.pmOnly || isPm);
+  const visibleTabs = ALL_TABS.filter((tab) => !tab.leadOnly || isLead);
   const tabParam = searchParams.get("tab");
   const requestedTab = ALL_TABS.find((tab) => tab.value === tabParam)?.value ?? "profile";
   const requestedConfig = ALL_TABS.find((tab) => tab.value === requestedTab);
-  const denied = Boolean(requestedConfig?.pmOnly && !isPm);
+  const denied = Boolean(requestedConfig?.leadOnly && !isLead);
   const activeTab: SettingsTab = denied
     ? "profile"
     : requestedTab;
@@ -133,14 +138,14 @@ export function SettingsView() {
   };
 
   const description =
-    user.role === "pm"
+    user.role === "lead"
       ? "Team, schedules, sprint defaults, and rules."
       : "Your profile and notifications.";
 
   return (
     <>
       <PageHeader
-        eyebrow={`Settings · ${state.team.name}`}
+        eyebrow={activeTeam ? `Settings · ${activeTeam.name}` : "Settings"}
         title="Settings"
         description={description}
       />
@@ -182,10 +187,14 @@ export function SettingsView() {
       {!denied && activeTab === "notifications" ? (
         <NotificationsTab key={user.id} />
       ) : null}
-      {!denied && activeTab === "team" && isPm ? <TeamTab /> : null}
-      {!denied && activeTab === "sprints" && isPm ? <SprintsTab /> : null}
-      {!denied && activeTab === "gamification" && isPm ? <GamificationTab /> : null}
-      {!denied && activeTab === "roles" && isPm ? <RolesTab /> : null}
+      {!denied && activeTab === "team" && isLead ? (
+        <TeamTab key={state.activeTeamId ?? "no-team"} />
+      ) : null}
+      {!denied && activeTab === "sprints" && isLead ? (
+        <SprintsTab key={state.activeTeamId ?? "no-team"} />
+      ) : null}
+      {!denied && activeTab === "gamification" && isLead ? <GamificationTab /> : null}
+      {!denied && activeTab === "roles" && isLead ? <RolesTab /> : null}
     </>
   );
 }
@@ -197,6 +206,7 @@ export function SettingsView() {
 function ProfileTab() {
   const state = useAppStore();
   const user = getCurrentUser(state);
+  const activeTeam = getActiveTeam(state);
   const [name, setName] = useState(user.name);
   const [title, setTitle] = useState(user.title);
   const [error, setError] = useState("");
@@ -226,7 +236,7 @@ function ProfileTab() {
             Profile
           </h2>
           <p className="mt-0.5 truncate text-xs text-muted">
-            {ROLE_LABELS[user.role]} · {state.team.name}
+            {ROLE_LABELS[user.role]} · {activeTeam?.name ?? "No team selected"}
           </p>
         </div>
       </div>
@@ -310,7 +320,7 @@ function ProfileTab() {
 function NotificationsTab() {
   const state = useAppStore();
   const user = getCurrentUser(state);
-  const isPm = can(user.role, "manage_settings");
+  const isLead = can(user.role, "manage_settings");
   const prefs = user.notificationPrefs;
 
   const setPref = (patch: { inApp?: boolean; emailDigest?: boolean }) => {
@@ -371,18 +381,18 @@ function NotificationsTab() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="eyebrow text-mint">
-              {isPm ? "Workspace schedule" : "Workspace schedule · read only"}
+              {isLead ? "Workspace schedule" : "Workspace schedule · read only"}
             </p>
             <h2 id="notif-schedule-title" className="mt-1.5 text-[15px] font-medium leading-snug text-ink">
               Reminders that keep the rhythm
             </h2>
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
-              {isPm
+              {isLead
                 ? "Turn a reminder on or off, or move the day and time. Changes are saved immediately and apply to future scheduled reminders. In this mockup the schedule is configuration — it does not run background jobs."
                 : "These reminders are configured by a project manager. Developers receive the planning, reflection, and sprint reminders that are switched on."}
             </p>
           </div>
-          {isPm ? (
+          {isLead ? (
             <Badge tone="mint">Editable</Badge>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-tint/[0.03] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.08em] text-faint">
@@ -411,7 +421,7 @@ function NotificationsTab() {
                 <p className="mt-1 text-xs leading-relaxed text-muted">{rule.description}</p>
               </div>
 
-              {isPm ? (
+              {isLead ? (
                 <div className="flex flex-wrap items-center gap-2.5">
                   <label htmlFor={`notif-day-${rule.id}`} className="sr-only">
                     Day for {rule.label}
@@ -502,24 +512,50 @@ function NotificationsTab() {
 
 function TeamTab() {
   const state = useAppStore();
+  const activeTeam = getActiveTeam(state);
+  const hasTeam = Boolean(activeTeam);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [name, setName] = useState(state.team.name);
-  const [description, setDescription] = useState(state.team.description);
+  const [name, setName] = useState(activeTeam?.name ?? "");
+  const [description, setDescription] = useState(activeTeam?.description ?? "");
   const [teamError, setTeamError] = useState("");
-  const dirtyTeam = name.trim() !== state.team.name || description.trim() !== state.team.description;
+  const dirtyTeam = hasTeam
+    ? name.trim() !== (activeTeam?.name ?? "") ||
+      description.trim() !== (activeTeam?.description ?? "")
+    : Boolean(name.trim() || description.trim());
   const teamUsers = getTeamUsers(state);
   const developers = getDevelopers(state);
   const supervisors = getSupervisors(state);
-  const projectManagers = getProjectManagers(state);
+  const leadDevelopers = getLeadDevelopers(state);
+
+  const fillTeamDraft = () => {
+    const suggestion = suggestTeam(state.teams.map((team) => team.name));
+    const needsName = !name.trim();
+    const needsDescription = !description.trim();
+    if (!needsName && !needsDescription) {
+      toast.message("Everything is already filled.");
+      return;
+    }
+    if (needsName) setName(suggestion.name);
+    if (needsDescription) setDescription(suggestion.description);
+    if (teamError) setTeamError("");
+    toast.success("Team draft filled. Edit anything you like.");
+  };
 
   const saveTeam = (event: React.FormEvent) => {
     event.preventDefault();
-    const result = state.updateTeam({ name, description });
+    const result = hasTeam
+      ? state.updateTeam({ name, description })
+      : state.createTeam({ name, description });
     if (!result.ok) {
       setTeamError(result.message ?? "Could not save the team.");
       return;
     }
-    toast.success("Team profile saved.");
+    toast.success(
+      result.message ??
+        (hasTeam
+          ? "Team profile saved."
+          : "Team created. Invite a supervisor and developers next."),
+    );
     setTeamError("");
   };
 
@@ -531,6 +567,80 @@ function TeamTab() {
     }
     if (result.message) toast.success(result.message);
   };
+
+  if (!hasTeam) {
+    return (
+      <div className="mt-4 max-w-2xl">
+        <section className="panel-raised p-5 sm:p-6" aria-labelledby="team-settings-title">
+          <p className="eyebrow text-mint">First step</p>
+          <h2 id="team-settings-title" className="serif-accent mt-1.5 text-[28px] leading-[1.08] text-ink">
+            Create your team.
+          </h2>
+          <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
+            Give the team a name and a one-line purpose. You become its team lead, and
+            invitations open as soon as the team exists.
+          </p>
+          <form onSubmit={saveTeam} className="mt-5 space-y-4">
+            <FillForMe
+              onFill={fillTeamDraft}
+              description="In a hurry? ERGON can draft a team name and purpose. Your edits stay."
+            />
+            <Field label="Team name" htmlFor="team-name">
+              <Input
+                id="team-name"
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  if (teamError) setTeamError("");
+                }}
+                placeholder="e.g. Product Engineering Team"
+                autoFocus
+              />
+            </Field>
+            <Field label="Description" htmlFor="team-description" optional>
+              <Textarea
+                id="team-description"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder="What is this team here to do?"
+                className="min-h-28"
+              />
+            </Field>
+            {teamError ? (
+              <p role="alert" className="rounded-lg border border-coral/25 bg-coral/[0.06] px-3 py-2 text-xs leading-relaxed text-coral">
+                {teamError}
+              </p>
+            ) : null}
+            <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[11px] leading-relaxed text-faint">
+                {dirtyTeam ? "Ready to create." : "Nothing is saved until you create the team."}
+              </p>
+              <Button type="submit" variant="primary" size="sm" disabled={!dirtyTeam}>
+                Create team
+              </Button>
+            </div>
+          </form>
+          <ol className="mt-5 grid gap-2 border-t border-line pt-4 text-[11.5px] leading-relaxed text-muted sm:grid-cols-3">
+            <li>
+              <span className="font-medium text-ink">1. Create team</span>
+              <br />
+              Name it and state its purpose.
+            </li>
+            <li>
+              <span className="font-medium text-ink">2. Invite people</span>
+              <br />
+              A supervisor and at least one developer.
+            </li>
+            <li>
+              <span className="font-medium text-ink">3. Shape a sprint</span>
+              <br />
+              Set outcomes and assign responsibilities.
+            </li>
+          </ol>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-4 grid gap-4 xl:grid-cols-12">
@@ -544,6 +654,10 @@ function TeamTab() {
           it on day one.
         </p>
         <form onSubmit={saveTeam} className="mt-5 space-y-4">
+          <FillForMe
+            onFill={fillTeamDraft}
+            description="In a hurry? ERGON can fill empty team details. Your edits stay."
+          />
           <Field label="Team name" htmlFor="team-name">
             <Input
               id="team-name"
@@ -554,7 +668,7 @@ function TeamTab() {
               }}
             />
           </Field>
-          <Field label="Description" htmlFor="team-description">
+          <Field label="Description" htmlFor="team-description" optional>
             <Textarea
               id="team-description"
               value={description}
@@ -577,8 +691,8 @@ function TeamTab() {
                 size="sm"
                 disabled={!dirtyTeam}
                 onClick={() => {
-                  setName(state.team.name);
-                  setDescription(state.team.description);
+                  setName(activeTeam?.name ?? "");
+                  setDescription(activeTeam?.description ?? "");
                   setTeamError("");
                 }}
               >
@@ -594,7 +708,7 @@ function TeamTab() {
         <div className="mt-5 grid grid-cols-3 gap-2.5 border-t border-line pt-5">
           <TeamCount label="Developers" value={developers.length} />
           <TeamCount label="Supervisors" value={supervisors.length} />
-          <TeamCount label="Project managers" value={projectManagers.length} />
+          <TeamCount label="Project managers" value={leadDevelopers.length} />
         </div>
       </section>
 
@@ -603,7 +717,7 @@ function TeamTab() {
           <div>
             <p className="eyebrow text-mint">Members &amp; roles</p>
             <h2 id="members-title" className="mt-1.5 text-[15px] font-medium leading-snug text-ink">
-              {teamUsers.length} people in {state.team.name}
+              {teamUsers.length} {teamUsers.length === 1 ? "person" : "people"} in {activeTeam?.name}
             </h2>
             <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted">
               Role changes take effect immediately in navigation and permissions. You cannot
@@ -656,7 +770,7 @@ function TeamTab() {
                   >
                     <option value="developer">Developer</option>
                     <option value="supervisor">Supervisor</option>
-                    <option value="pm">Project manager (PM)</option>
+                    <option value="lead">Project manager (PM)</option>
                   </Select>
                 </div>
               </li>
@@ -706,6 +820,22 @@ function InviteForm({
   const [role, setRole] = useState<Role>("developer");
   const [error, setError] = useState("");
 
+  const fillDraft = () => {
+    const suggestion = suggestInvite(state, role);
+    const needsName = !name.trim();
+    const needsEmail = !email.trim();
+    const needsTitle = !title.trim();
+    if (!needsName && !needsEmail && !needsTitle) {
+      toast.message("Everything is already filled.");
+      return;
+    }
+    if (needsName) setName(suggestion.name);
+    if (needsEmail) setEmail(suggestion.email);
+    if (needsTitle) setTitle(suggestion.title);
+    if (error) setError("");
+    toast.success("Invite draft filled. Edit anything you like.");
+  };
+
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     const result = state.inviteMember({ name, email, title, role });
@@ -725,6 +855,10 @@ function InviteForm({
         description="They will appear in the team directory and can be assigned responsibilities immediately. In this mockup they are added right away — no email is sent."
       />
       <form onSubmit={submit} className="mt-5 space-y-4">
+        <FillForMe
+          onFill={fillDraft}
+          description="Pick a role, then let ERGON fill the empty boxes."
+        />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Full name" htmlFor="invite-name">
             <Input
@@ -766,7 +900,7 @@ function InviteForm({
             >
               <option value="developer">Developer</option>
               <option value="supervisor">Supervisor</option>
-              <option value="pm">Project manager (PM)</option>
+              <option value="lead">Project manager (PM)</option>
             </Select>
           </Field>
         </div>
@@ -819,7 +953,7 @@ function SprintsTab() {
     timezone: state.settings.workspace.timezone,
   });
   const dirty = snapshot !== saved;
-  const activeSprint = state.sprints.find((sprint) => sprint.status === "active");
+  const activeSprint = getActiveSprint(state);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -1081,7 +1215,9 @@ function GamificationTab() {
             {LEVEL_THRESHOLDS.map((threshold, index) => {
               const currentLevel = state.users.some((user) => {
                 const xp = state.xpTransactions
-                  .filter((tx) => tx.userId === user.id)
+                  .filter(
+                    (tx) => tx.userId === user.id && tx.teamId === state.activeTeamId,
+                  )
                   .reduce((sum, tx) => sum + tx.amount, 0);
                 return xp >= threshold && xp < (LEVEL_THRESHOLDS[index + 1] ?? Infinity);
               });
@@ -1253,7 +1389,7 @@ function RolesTab() {
   const roleCounts: Record<Role, number> = {
     developer: state.users.filter((user) => user.role === "developer").length,
     supervisor: state.users.filter((user) => user.role === "supervisor").length,
-    pm: state.users.filter((user) => user.role === "pm").length,
+    pm: state.users.filter((user) => user.role === "lead").length,
   };
 
   return (
@@ -1267,7 +1403,7 @@ function RolesTab() {
                 <span
                   className={cn(
                     "inline-flex size-9 items-center justify-center rounded-xl border",
-                    role === "pm"
+                    role === "lead"
                       ? "border-violet/20 bg-violet/[0.07] text-violet"
                       : role === "supervisor"
                         ? "border-mint/20 bg-mint/[0.07] text-mint"

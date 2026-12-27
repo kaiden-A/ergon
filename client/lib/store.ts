@@ -9,7 +9,7 @@ import {
 } from "@/lib/format";
 import { getActiveSprint, getSprintWeeks } from "@/lib/domain";
 import type { SprintWeek } from "@/lib/domain";
-import { can } from "@/lib/permissions";
+import { can, isDeveloperRole } from "@/lib/permissions";
 import { createEmptyData } from "@/lib/initial-data";
 import type {
   ActionResult,
@@ -28,7 +28,6 @@ import type {
   Task,
   TaskStatus,
   TaskUpdateKind,
-  TeamMember,
   User,
   XpAward,
   XpRuleId,
@@ -152,6 +151,7 @@ export interface AppStore extends AppData {
   hydrated: boolean;
   setHydrated: (value: boolean) => void;
   setCurrentUser: (userId: string) => void;
+  setActiveTeam: (teamId: string) => void;
   resetDemo: () => void;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
@@ -222,6 +222,7 @@ export interface AppStore extends AppData {
   ) => ActionResult;
   updateXpRule: (ruleId: XpRuleId, patch: { xp?: number; enabled?: boolean }) => ActionResult;
   updateWorkspaceSettings: (patch: Partial<AppData["settings"]["workspace"]>) => ActionResult;
+  createTeam: (input: { name: string; description: string }) => ActionResultWithId;
   updateTeam: (patch: { name: string; description: string }) => ActionResult;
   updateMemberRole: (userId: string, role: Role) => ActionResult;
   inviteMember: (input: InviteMemberInput) => ActionResultWithId;
@@ -256,6 +257,7 @@ function addActivity(
 ) {
   draft.activity.unshift({
     id: newId("act"),
+    teamId: draft.activeTeamId ?? undefined,
     at: input.at,
     actorId: input.actorId,
     kind: input.kind,
@@ -339,6 +341,7 @@ function awardXp(draft: StoreDraft, award: XpAward, at: string): number {
   }
   draft.xpTransactions.push({
     id: newId("xp"),
+    teamId: draft.activeTeamId ?? "",
     userId: award.userId,
     ruleId: award.ruleId,
     amount: rule.xp,
@@ -350,10 +353,49 @@ function awardXp(draft: StoreDraft, award: XpAward, at: string): number {
   return rule.xp;
 }
 
-function hasAchievement(draft: StoreDraft, userId: string, achievementId: string): boolean {
+function hasAchievement(
+  draft: StoreDraft,
+  userId: string,
+  achievementId: string,
+  teamId: string,
+): boolean {
   return draft.userAchievements.some(
-    (item) => item.userId === userId && item.achievementId === achievementId,
+    (item) =>
+      item.userId === userId &&
+      item.achievementId === achievementId &&
+      item.teamId === teamId,
   );
+}
+
+function accessibleTeamIdsFor(draft: StoreDraft, userId: string): string[] {
+  const user = draft.users.find((item) => item.id === userId);
+  if (!user) return [];
+  if (user.role === "lead") return draft.teams.map((team) => team.id);
+  return draft.teams
+    .filter((team) =>
+      draft.teamMembers.some(
+        (member) => member.teamId === team.id && member.userId === userId,
+      ),
+    )
+    .map((team) => team.id);
+}
+
+function getOrCreateStreak(draft: StoreDraft, userId: string, teamId = draft.activeTeamId ?? "") {
+  let streak = draft.streaks.find(
+    (item) => item.userId === userId && item.teamId === teamId,
+  );
+  if (!streak) {
+    streak = {
+      teamId,
+      userId,
+      planningCount: 0,
+      reviewCount: 0,
+      bestPlanning: 0,
+      bestReview: 0,
+    };
+    draft.streaks.push(streak);
+  }
+  return streak;
 }
 
 /** Evaluates the achievement rules from current state and unlocks anything newly earned. */
@@ -363,29 +405,41 @@ function evaluateAchievements(
   at: string,
 ): string[] {
   const unlocked: string[] = [];
-  const streak = draft.streaks.find((item) => item.userId === userId);
-  const txForUser = draft.xpTransactions.filter((tx) => tx.userId === userId);
+  const teamId = draft.activeTeamId ?? "";
+  const teamSprintIds = new Set(
+    draft.sprints.filter((sprint) => sprint.teamId === teamId).map((sprint) => sprint.id),
+  );
+  const streak = draft.streaks.find(
+    (item) => item.userId === userId && item.teamId === teamId,
+  );
+  const txForUser = draft.xpTransactions.filter(
+    (tx) => tx.userId === userId && tx.teamId === teamId,
+  );
+  const teamTasks = draft.tasks.filter((task) => teamSprintIds.has(task.sprintId));
   const conditions: Record<string, boolean> = {
     ach_first_commit:
-      draft.tasks.some((task) => task.assigneeId === userId && task.status === "done") ||
+      teamTasks.some((task) => task.assigneeId === userId && task.status === "done") ||
       txForUser.some((tx) => tx.ruleId === "task_completed"),
     ach_consistent: (streak?.planningCount ?? 0) >= 3,
     ach_sprint_finisher: txForUser.some((tx) => tx.ruleId === "sprint_finished"),
     ach_problem_solver: draft.blockers.some(
-      (blocker) => blocker.status === "resolved" && blocker.resolvedBy === userId,
+      (blocker) =>
+        teamSprintIds.has(blocker.sprintId) &&
+        blocker.status === "resolved" &&
+        blocker.resolvedBy === userId,
     ),
     ach_self_starter:
-      draft.tasks.some(
+      teamTasks.some(
         (task) => task.assigneeId === userId && task.selfInitiated && task.status === "done",
       ) || txForUser.some((tx) => tx.ruleId === "self_initiated"),
     ach_team_player:
       txForUser.some((tx) => tx.ruleId === "objective_shipped") ||
-      draft.tasks.some((task) => {
+      teamTasks.some((task) => {
         if (task.assigneeId !== userId || !task.objectiveId) return false;
         const sprint = draft.sprints.find((item) => item.id === task.sprintId);
         const objective = sprint?.objectives.find((item) => item.id === task.objectiveId);
         if (!sprint || !objective) return false;
-        const related = draft.tasks.filter(
+        const related = teamTasks.filter(
           (item) => item.sprintId === sprint.id && item.objectiveId === objective.id,
         );
         if (related.length === 0) return (objective.baselineProgress ?? 0) >= 100;
@@ -404,9 +458,10 @@ function evaluateAchievements(
 
   for (const achievement of draft.achievements) {
     if (!conditions[achievement.id]) continue;
-    if (hasAchievement(draft, userId, achievement.id)) continue;
+    if (hasAchievement(draft, userId, achievement.id, teamId)) continue;
     draft.userAchievements.push({
       id: newId("ua"),
+      teamId,
       userId,
       achievementId: achievement.id,
       earnedAt: at,
@@ -492,11 +547,29 @@ function dueDateForPlan(weekStart: string, dueDay: string): string {
 }
 
 function supervisorIds(draft: StoreDraft): string[] {
-  return draft.users.filter((user) => user.role === "supervisor").map((user) => user.id);
+  const teamId = draft.activeTeamId;
+  if (!teamId) return [];
+  const memberIds = new Set(
+    draft.teamMembers
+      .filter((member) => member.teamId === teamId)
+      .map((member) => member.userId),
+  );
+  return draft.users
+    .filter((user) => user.role === "supervisor" && memberIds.has(user.id))
+    .map((user) => user.id);
 }
 
-function projectManagerIds(draft: StoreDraft): string[] {
-  return draft.users.filter((user) => user.role === "pm").map((user) => user.id);
+function leadDeveloperIds(draft: StoreDraft): string[] {
+  const teamId = draft.activeTeamId;
+  if (!teamId) return [];
+  const memberIds = new Set(
+    draft.teamMembers
+      .filter((member) => member.teamId === teamId)
+      .map((member) => member.userId),
+  );
+  return draft.users
+    .filter((user) => user.role === "lead" && memberIds.has(user.id))
+    .map((user) => user.id);
 }
 
 const AVATAR_CYCLE: AvatarTone[] = ["sky", "violet", "rose", "amber", "mint", "coral"];
@@ -504,7 +577,7 @@ const GOAL_CYCLE = ["mint", "sky", "violet", "amber", "coral"] as const;
 const ROLE_LABEL: Record<Role, string> = {
   developer: "Developer",
   supervisor: "Supervisor",
-  pm: "Project manager",
+  lead: "Lead Developer",
 };
 
 // ---------------------------------------------------------------------------
@@ -524,8 +597,22 @@ export const useAppStore = create<AppStore>()(
       setCurrentUser: (userId) => {
         set(
           produce((draft: StoreDraft) => {
-            if (draft.users.some((user) => user.id === userId)) {
-              draft.currentUserId = userId;
+            if (!draft.users.some((user) => user.id === userId)) return;
+            draft.currentUserId = userId;
+            const allowed = accessibleTeamIdsFor(draft, userId);
+            if (!draft.activeTeamId || !allowed.includes(draft.activeTeamId)) {
+              draft.activeTeamId = allowed[0] ?? null;
+            }
+          }),
+        );
+      },
+
+      setActiveTeam: (teamId) => {
+        set(
+          produce((draft: StoreDraft) => {
+            const allowed = accessibleTeamIdsFor(draft, draft.currentUserId);
+            if (allowed.includes(teamId)) {
+              draft.activeTeamId = teamId;
             }
           }),
         );
@@ -1045,14 +1132,14 @@ export const useAppStore = create<AppStore>()(
               href: `/board?task=${task.id}`,
               at,
             });
-            const preferredPmIds = projectManagerIds(draft).filter((id) => id !== actor.id);
+            const preferredLeadIds = leadDeveloperIds(draft).filter((id) => id !== actor.id);
             const fallbackSupervisorIds = supervisorIds(draft).filter((id) => id !== actor.id);
             const usesSupervisorFallback =
-              !input.relevantPersonId && preferredPmIds.length === 0 && fallbackSupervisorIds.length > 0;
+              !input.relevantPersonId && preferredLeadIds.length === 0 && fallbackSupervisorIds.length > 0;
             const notifyIds = input.relevantPersonId
               ? [input.relevantPersonId]
-              : preferredPmIds.length > 0
-                ? preferredPmIds
+              : preferredLeadIds.length > 0
+                ? preferredLeadIds
                 : fallbackSupervisorIds;
             for (const userId of new Set(notifyIds)) {
               addNotification(draft, {
@@ -1072,7 +1159,7 @@ export const useAppStore = create<AppStore>()(
                   ? "Blocker shared. No other teammate is available to notify yet."
                   : usesSupervisorFallback
                     ? "Blocker shared. Your supervisor has been notified."
-                    : "Blocker shared. Your project manager has been notified.",
+                    : "Blocker shared. Your lead developer has been notified.",
             };
           }),
         );
@@ -1376,17 +1463,15 @@ export const useAppStore = create<AppStore>()(
 
             let xp = 0;
             if (!isResubmission) {
-              const streak = draft.streaks.find((item) => item.userId === actor.id);
-              if (streak) {
-                const next = nextWeekStreak(
-                  streak.planningCount,
-                  streak.lastPlanWeekStart,
-                  plan.weekStart,
-                );
-                streak.planningCount = next.count;
-                streak.lastPlanWeekStart = next.lastWeekStart;
-                streak.bestPlanning = Math.max(streak.bestPlanning, streak.planningCount);
-              }
+              const streak = getOrCreateStreak(draft, actor.id);
+              const next = nextWeekStreak(
+                streak.planningCount,
+                streak.lastPlanWeekStart,
+                plan.weekStart,
+              );
+              streak.planningCount = next.count;
+              streak.lastPlanWeekStart = next.lastWeekStart;
+              streak.bestPlanning = Math.max(streak.bestPlanning, streak.planningCount);
               const dueDate = dueDateForPlan(plan.weekStart, draft.settings.workspace.planDueDay);
               const onTime = dateOnly(at) <= dueDate;
               if (onTime) {
@@ -1686,17 +1771,15 @@ export const useAppStore = create<AppStore>()(
               }
             }
 
-            const streak = draft.streaks.find((item) => item.userId === actor.id);
-            if (streak) {
-              const next = nextWeekStreak(
-                streak.reviewCount,
-                streak.lastReviewWeekStart,
-                plan.weekStart,
-              );
-              streak.reviewCount = next.count;
-              streak.lastReviewWeekStart = next.lastWeekStart;
-              streak.bestReview = Math.max(streak.bestReview, streak.reviewCount);
-            }
+            const streak = getOrCreateStreak(draft, actor.id);
+            const next = nextWeekStreak(
+              streak.reviewCount,
+              streak.lastReviewWeekStart,
+              plan.weekStart,
+            );
+            streak.reviewCount = next.count;
+            streak.lastReviewWeekStart = next.lastWeekStart;
+            streak.bestReview = Math.max(streak.bestReview, streak.reviewCount);
             const xp = awardXp(
               draft,
               {
@@ -1973,9 +2056,20 @@ export const useAppStore = create<AppStore>()(
           produce((draft: StoreDraft) => {
             const actor = currentUser(draft);
             if (!can(actor.role, "manage_sprints")) {
-              result = { ok: false, message: "Only a project manager can create a sprint." };
+              result = { ok: false, message: "Only a lead developer can create a sprint." };
               return;
             }
+            const teamId = draft.activeTeamId;
+            const team = draft.teams.find((item) => item.id === teamId);
+            if (!team || !teamId) {
+              result = { ok: false, message: "Create a team first." };
+              return;
+            }
+            const teamMemberIds = new Set(
+              draft.teamMembers
+                .filter((member) => member.teamId === teamId)
+                .map((member) => member.userId),
+            );
             const name = input.name.trim();
             const objectives = input.objectives
               .map((objective) => ({
@@ -1987,7 +2081,7 @@ export const useAppStore = create<AppStore>()(
               (assignment) =>
                 assignment.userId &&
                 assignment.title.trim() &&
-                draft.users.some((user) => user.id === assignment.userId),
+                teamMemberIds.has(assignment.userId),
             );
             if (name.length < 3) {
               result = { ok: false, message: "Give the sprint a descriptive name." };
@@ -2006,15 +2100,18 @@ export const useAppStore = create<AppStore>()(
               return;
             }
             const at = tick(draft);
-            const oldActive = draft.sprints.find((sprint) => sprint.status === "active");
-            const sprintNumber = draft.sprints.length + 1;
+            const teamSprints = draft.sprints.filter((sprint) => sprint.teamId === teamId);
+            const oldActive = teamSprints.find((sprint) => sprint.status === "active");
+            const sprintNumber = teamSprints.length + 1;
             const sprintId = newId("spr");
             const code = `S${String(sprintNumber).padStart(2, "0")}`;
 
             if (oldActive) {
               const oldSprintId = oldActive.id;
               oldActive.status = "completed";
-              for (const developer of draft.users.filter((user) => user.role === "developer")) {
+              for (const developer of draft.users.filter(
+                (user) => isDeveloperRole(user.role) && teamMemberIds.has(user.id),
+              )) {
                 const contributed =
                   draft.tasks.some(
                     (task) => task.sprintId === oldSprintId && task.assigneeId === developer.id,
@@ -2041,6 +2138,7 @@ export const useAppStore = create<AppStore>()(
 
             draft.sprints.unshift({
               id: sprintId,
+              teamId,
               code,
               name,
               description: input.description.trim(),
@@ -2076,7 +2174,7 @@ export const useAppStore = create<AppStore>()(
                 kind: "sprint",
                 title: `You're assigned to ${name}`,
                 body: `${code} · Your responsibility: ${assignment.title.trim()}. Shape your plan when the planning window opens.`,
-                href: user.role === "developer" ? "/planning" : "/board",
+                href: isDeveloperRole(user.role) ? "/planning" : "/board",
                 at,
               });
             }
@@ -2090,7 +2188,7 @@ export const useAppStore = create<AppStore>()(
             result = {
               ok: true,
               id: sprintId,
-              message: `${name} created with ${objectives.length} objective${objectives.length === 1 ? "" : "s"} and ${assignments.length} assignment${assignments.length === 1 ? "" : "s"}.`,
+              message: `${name} created for ${team.name} with ${objectives.length} objective${objectives.length === 1 ? "" : "s"} and ${assignments.length} assignment${assignments.length === 1 ? "" : "s"}.`,
             };
           }),
         );
@@ -2103,7 +2201,7 @@ export const useAppStore = create<AppStore>()(
           produce((draft: StoreDraft) => {
             const actor = currentUser(draft);
             if (!can(actor.role, "start_retrospective")) {
-              result = { ok: false, message: "Only a project manager can open a retrospective." };
+              result = { ok: false, message: "Only a lead developer can open a retrospective." };
               return;
             }
             const sprint = draft.sprints.find((item) => item.id === input.sprintId);
@@ -2189,7 +2287,7 @@ export const useAppStore = create<AppStore>()(
           produce((draft: StoreDraft) => {
             const actor = currentUser(draft);
             if (!can(actor.role, "manage_settings")) {
-              result = { ok: false, message: "Only a project manager can edit notification schedules." };
+              result = { ok: false, message: "Only a lead developer can edit notification schedules." };
               return;
             }
             const rule = draft.settings.notificationRules.find((item) => item.id === ruleId);
@@ -2212,7 +2310,7 @@ export const useAppStore = create<AppStore>()(
           produce((draft: StoreDraft) => {
             const actor = currentUser(draft);
             if (!can(actor.role, "manage_gamification")) {
-              result = { ok: false, message: "Only a project manager can change XP rules." };
+              result = { ok: false, message: "Only a lead developer can change XP rules." };
               return;
             }
             const rule = draft.settings.xpRules.find((item) => item.id === ruleId);
@@ -2240,7 +2338,7 @@ export const useAppStore = create<AppStore>()(
           produce((draft: StoreDraft) => {
             const actor = currentUser(draft);
             if (!can(actor.role, "manage_settings")) {
-              result = { ok: false, message: "Only a project manager can change workspace defaults." };
+              result = { ok: false, message: "Only a lead developer can change workspace defaults." };
               return;
             }
             const next = { ...draft.settings.workspace, ...patch };
@@ -2259,21 +2357,86 @@ export const useAppStore = create<AppStore>()(
         return result;
       },
 
+      createTeam: (input) => {
+        let result: ActionResultWithId = { ok: false };
+        set(
+          produce((draft: StoreDraft) => {
+            const actor = currentUser(draft);
+            if (!can(actor.role, "manage_people")) {
+              result = { ok: false, message: "Only a lead developer can create a team." };
+              return;
+            }
+            const name = input.name.trim();
+            if (name.length < 2) {
+              result = { ok: false, message: "Give your team a name." };
+              return;
+            }
+            if (
+              draft.teams.some((team) => team.name.toLowerCase() === name.toLowerCase())
+            ) {
+              result = { ok: false, message: "A team with that name already exists." };
+              return;
+            }
+            const at = tick(draft);
+            const teamId = newId("team");
+            const description = input.description.trim();
+            draft.teams.push({ id: teamId, name, description });
+            draft.activeTeamId = teamId;
+            draft.teamMembers.push({
+              id: newId("tm"),
+              teamId,
+              userId: actor.id,
+              teamRole: "lead",
+              joinedAt: dateOnly(at),
+            });
+            getOrCreateStreak(draft, actor.id, teamId);
+            addActivity(draft, {
+              actorId: actor.id,
+              kind: "people",
+              text: `created the team ${name}`,
+              href: "/workspace",
+              at,
+            });
+            result = {
+              ok: true,
+              id: teamId,
+              message: `Team “${name}” created and set as active. Invite a supervisor and developers next.`,
+            };
+          }),
+        );
+        return result;
+      },
+
       updateTeam: (patch) => {
         let result: ActionResult = { ok: false };
         set(
           produce((draft: StoreDraft) => {
             const actor = currentUser(draft);
             if (!can(actor.role, "manage_people")) {
-              result = { ok: false, message: "Only a project manager can edit the team profile." };
+              result = { ok: false, message: "Only a lead developer can edit the team profile." };
               return;
             }
-            if (!patch.name.trim()) {
+            const team = draft.teams.find((item) => item.id === draft.activeTeamId);
+            if (!team) {
+              result = { ok: false, message: "Create a team before updating it." };
+              return;
+            }
+            const name = patch.name.trim();
+            if (!name) {
               result = { ok: false, message: "The team needs a name." };
               return;
             }
-            draft.team.name = patch.name.trim();
-            draft.team.description = patch.description.trim();
+            if (
+              draft.teams.some(
+                (item) =>
+                  item.id !== team.id && item.name.toLowerCase() === name.toLowerCase(),
+              )
+            ) {
+              result = { ok: false, message: "A team with that name already exists." };
+              return;
+            }
+            team.name = name;
+            team.description = patch.description.trim();
             result = { ok: true, message: "Team profile saved." };
           }),
         );
@@ -2286,7 +2449,7 @@ export const useAppStore = create<AppStore>()(
           produce((draft: StoreDraft) => {
             const actor = currentUser(draft);
             if (!can(actor.role, "manage_people")) {
-              result = { ok: false, message: "Only a project manager can change roles." };
+              result = { ok: false, message: "Only a lead developer can change roles." };
               return;
             }
             const target = draft.users.find((user) => user.id === userId);
@@ -2301,22 +2464,25 @@ export const useAppStore = create<AppStore>()(
             if (target.id === actor.id) {
               result = {
                 ok: false,
-                message: "You cannot change your own role. Ask another project manager to do it.",
+                message: "You cannot change your own role. Ask another lead developer to do it.",
               };
               return;
             }
-            if (target.role === "pm" && role !== "pm") {
-              const projectManagers = draft.users.filter((user) => user.role === "pm");
-              if (projectManagers.length <= 1) {
-                result = { ok: false, message: "The workspace needs at least one project manager." };
+            if (target.role === "lead" && role !== "lead") {
+              const leadDevelopers = draft.users.filter((user) => user.role === "lead");
+              if (leadDevelopers.length <= 1) {
+                result = { ok: false, message: "The workspace needs at least one lead developer." };
                 return;
               }
             }
             const at = tick(draft);
             target.role = role;
-            const membership = draft.teamMembers.find((member) => member.userId === userId);
+            const membership = draft.teamMembers.find(
+              (member) =>
+                member.userId === userId && member.teamId === draft.activeTeamId,
+            );
             if (membership) {
-              membership.teamRole = role === "pm" ? "lead" : "member";
+              membership.teamRole = role === "lead" ? "lead" : "member";
             }
             addActivity(draft, {
               actorId: actor.id,
@@ -2345,7 +2511,12 @@ export const useAppStore = create<AppStore>()(
           produce((draft: StoreDraft) => {
             const actor = currentUser(draft);
             if (!can(actor.role, "manage_people")) {
-              result = { ok: false, message: "Only a project manager can invite members." };
+              result = { ok: false, message: "Only a lead developer can invite members." };
+              return;
+            }
+            const team = draft.teams.find((item) => item.id === draft.activeTeamId);
+            if (!team) {
+              result = { ok: false, message: "Create a team before inviting members." };
               return;
             }
             const name = input.name.trim();
@@ -2358,145 +2529,86 @@ export const useAppStore = create<AppStore>()(
               result = { ok: false, message: "Enter a valid email address." };
               return;
             }
-            if (draft.users.some((user) => user.email.toLowerCase() === email)) {
-              result = { ok: false, message: "That email is already on the team." };
+            const existingUser = draft.users.find(
+              (user) => user.email.toLowerCase() === email,
+            );
+            if (
+              existingUser &&
+              draft.teamMembers.some(
+                (member) =>
+                  member.teamId === team.id && member.userId === existingUser.id,
+              )
+            ) {
+              result = { ok: false, message: "That person is already on this team." };
               return;
             }
             const at = tick(draft);
-            const userId = newId("usr");
-            draft.users.push({
-              id: userId,
-              name,
-              email,
-              role: input.role,
-              title: input.title.trim() || ROLE_LABEL[input.role],
-              avatarTone: AVATAR_CYCLE[draft.users.length % AVATAR_CYCLE.length],
-              timezone: draft.settings.workspace.timezone,
-              notificationPrefs: { inApp: true, emailDigest: false },
-            });
+            let userId: string;
+            let assignedRole: Role;
+            let userName = name;
+            if (existingUser) {
+              userId = existingUser.id;
+              assignedRole = existingUser.role;
+              userName = existingUser.name;
+            } else {
+              userId = newId("usr");
+              assignedRole = input.role;
+              draft.users.push({
+                id: userId,
+                name,
+                email,
+                role: input.role,
+                title: input.title.trim() || ROLE_LABEL[input.role],
+                avatarTone: AVATAR_CYCLE[draft.users.length % AVATAR_CYCLE.length],
+                timezone: draft.settings.workspace.timezone,
+                notificationPrefs: { inApp: true, emailDigest: false },
+              });
+            }
             draft.teamMembers.push({
               id: newId("tm"),
-              teamId: draft.team.id,
+              teamId: team.id,
               userId,
-              teamRole: input.role === "pm" ? "lead" : "member",
+              teamRole: assignedRole === "lead" ? "lead" : "member",
               joinedAt: dateOnly(at),
             });
-            draft.streaks.push({
-              userId,
-              planningCount: 0,
-              reviewCount: 0,
-              bestPlanning: 0,
-              bestReview: 0,
-            });
+            getOrCreateStreak(draft, userId, team.id);
             addActivity(draft, {
               actorId: actor.id,
               kind: "people",
-              text: `invited ${name} as ${ROLE_LABEL[input.role]}`,
-              href: "/settings?tab=team",
+              text: existingUser
+                ? `added ${userName} to ${team.name}`
+                : `invited ${name} to ${team.name} as ${ROLE_LABEL[input.role]}`,
+              href: "/workspace",
               at,
             });
             addNotification(draft, {
               userId,
               kind: "system",
-              title: "Welcome to ERGON",
-              body: `${actor.name} added you to ${draft.team.name} as a ${ROLE_LABEL[input.role]}.`,
-              href: "/",
+              title: existingUser ? `Added to ${team.name}` : "Welcome to ERGON",
+              body: `${actor.name} added you to ${team.name} as a ${ROLE_LABEL[assignedRole]}.`,
+              href: "/workspace",
               at,
             });
-            result = { ok: true, id: userId, message: `${name} added as ${ROLE_LABEL[input.role]}.` };
+            result = {
+              ok: true,
+              id: userId,
+              message: existingUser
+                ? `${userName} added to ${team.name} with their existing ${ROLE_LABEL[assignedRole]} role.`
+                : `${name} added as ${ROLE_LABEL[assignedRole]}.`,
+            };
           }),
         );
         return result;
       },
     }),
     {
-      name: "ergon-mock-v3",
-      version: 2,
-      migrate: (persistedState) => migratePersistedState(persistedState),
+      name: "ergon-mock-v5",
+      version: 1,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
     },
   ),
 );
-
-// ---------------------------------------------------------------------------
-// Migrations and local helpers (kept below the store so it reads top-down)
-// ---------------------------------------------------------------------------
-
-type LegacyUser = Omit<User, "role"> & { role: Role | "admin" };
-type LegacyTeamMember = Omit<TeamMember, "teamRole"> & { teamRole: string };
-type PersistedShape = Partial<Omit<AppData, "users" | "teamMembers">> & {
-  users?: LegacyUser[];
-  teamMembers?: LegacyTeamMember[];
-  hydrated?: boolean;
-};
-
-/**
- * Version 2 replaces the workspace administrator with a project manager.
- * Existing v3 workspaces keep their people and work: an Administrator becomes
- * a Project manager, and team-lead labels move to the PM role.
- */
-function migratePersistedState(persisted: unknown): AppData {
-  const fallback = createEmptyData();
-  if (!persisted || typeof persisted !== "object") return fallback;
-
-  const raw = persisted as PersistedShape;
-  const rawUsers =
-    Array.isArray(raw.users) && raw.users.length > 0 ? raw.users : fallback.users;
-  const users: User[] = rawUsers.map((user) => {
-    if (user.role !== "admin") return user as User;
-    const isBootstrap =
-      user.id === "usr_admin" || user.email.toLowerCase() === "admin@ergon.local";
-    return {
-      ...user,
-      role: "pm",
-      name: isBootstrap && user.name === "Workspace Admin" ? "Project Manager" : user.name,
-      email:
-        isBootstrap && user.email.toLowerCase() === "admin@ergon.local"
-          ? "pm@ergon.local"
-          : user.email,
-      title: isBootstrap && user.title === "Administrator" ? "Project manager" : user.title,
-    };
-  });
-
-  const userIds = new Set(users.map((user) => user.id));
-  const userById = new Map(users.map((user) => [user.id, user]));
-  const rawMemberships = Array.isArray(raw.teamMembers)
-    ? raw.teamMembers
-    : fallback.teamMembers;
-  const teamMembers: TeamMember[] = rawMemberships
-    .filter((member) => userIds.has(member.userId))
-    .map((member) => ({
-      ...member,
-      teamRole: userById.get(member.userId)?.role === "pm" ? "lead" : "member",
-    }));
-  for (const user of users) {
-    if (teamMembers.some((member) => member.userId === user.id)) continue;
-    teamMembers.push({
-      id: `tm_${user.id}`,
-      teamId: raw.team?.id ?? fallback.team.id,
-      userId: user.id,
-      teamRole: user.role === "pm" ? "lead" : "member",
-      joinedAt: dateOnly(raw.demoNow ?? fallback.demoNow),
-    });
-  }
-
-  const rest = { ...(raw as unknown as Record<string, unknown>) };
-  delete rest.hydrated;
-  delete rest.users;
-  delete rest.teamMembers;
-
-  return {
-    ...fallback,
-    ...(rest as Partial<AppData>),
-    demoNow: raw.demoNow ?? fallback.demoNow,
-    currentUserId:
-      raw.currentUserId && userIds.has(raw.currentUserId) ? raw.currentUserId : users[0].id,
-    team: raw.team ?? fallback.team,
-    users,
-    teamMembers,
-  };
-}
 
 // ---------------------------------------------------------------------------
 // Local constants used by actions

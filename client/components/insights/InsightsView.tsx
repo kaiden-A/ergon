@@ -10,6 +10,7 @@ import {
   Target,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
+import { FillForMe } from "@/components/common/FillForMe";
 import { ParticipationList } from "@/components/common/ParticipationList";
 import { ReviewOutcomePill } from "@/components/common/Meta";
 import { Avatar } from "@/components/ui/avatar";
@@ -32,6 +33,7 @@ import {
   getPlanParticipation,
   getPreviousWeek,
   getResolvedBlockers,
+  getRetrospectives,
   getReviewParticipation,
   getSprint,
   getSprintDaysLeft,
@@ -40,6 +42,7 @@ import {
   getUnfinishedCommitments,
   getUser,
 } from "@/lib/domain";
+import { suggestRetro } from "@/lib/drafts";
 import {
   dateOnly,
   dayDiff,
@@ -138,11 +141,7 @@ export function InsightsView() {
       };
     })
     .sort((a, b) => b.total - a.total);
-  const retrospectives = [...state.retrospectives].sort((a, b) => {
-    const aActive = a.sprintId === sprint.id ? 0 : 1;
-    const bActive = b.sprintId === sprint.id ? 0 : 1;
-    return aActive - bActive || b.createdAt.localeCompare(a.createdAt);
-  });
+  const retrospectives = getRetrospectives(state);
   const activeRetro = retrospectives.find((retro) => retro.sprintId === sprint.id);
   const canStartRetro = can(user.role, "start_retrospective");
   const daysLeft = getSprintDaysLeft(sprint, state.demoNow);
@@ -155,7 +154,7 @@ export function InsightsView() {
         title="Insights"
         description="Signals for unblocking and support. Not a scorecard."
         actions={
-          user.role === "pm" ? (
+          user.role === "lead" ? (
             <Link
               href="/settings?tab=notifications"
               className={buttonVariants({ variant: "secondary" })}
@@ -620,6 +619,24 @@ function RetroForm({
       .map((line) => line.replace(/^[-•]\s*/, "").trim())
       .filter(Boolean);
 
+  const fillDraft = () => {
+    const draft = suggestRetro(sprint);
+    const needsSummary = !summary.trim();
+    const needsWorked = !worked.trim();
+    const needsDidnt = !didnt.trim();
+    const needsExperiments = !experiments.trim();
+    if (!needsSummary && !needsWorked && !needsDidnt && !needsExperiments) {
+      toast.message("Everything is already filled.");
+      return;
+    }
+    if (needsSummary) setSummary(draft.summary);
+    if (needsWorked) setWorked(draft.worked);
+    if (needsDidnt) setDidnt(draft.didnt);
+    if (needsExperiments) setExperiments(draft.experiments);
+    if (error) setError("");
+    toast.success("Retrospective draft filled. Edit anything you like.");
+  };
+
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     const whatWorked = toLines(worked);
@@ -658,6 +675,7 @@ function RetroForm({
       </div>
 
       <form onSubmit={submit} className="max-h-[68vh] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+        <FillForMe onFill={fillDraft} />
         <div>
           <label htmlFor="retro-summary" className="text-xs font-medium text-ink">
             How did this sprint feel from your side?
@@ -674,7 +692,6 @@ function RetroForm({
             }}
             placeholder="e.g. A steady sprint. The team shipped the foundation early, then lost time to a dependency outside our control."
             className="mt-2.5 min-h-20"
-            autoFocus
           />
         </div>
 

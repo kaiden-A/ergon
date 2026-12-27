@@ -31,6 +31,7 @@ import {
   getCurrentUser,
   getOpenBlockersForTask,
   getSprintWeeks,
+  getTeamUsers,
   getUser,
   getUserName,
 } from "@/lib/domain";
@@ -42,7 +43,7 @@ import {
   relativeTime,
   TONE_CHIP,
 } from "@/lib/format";
-import { can } from "@/lib/permissions";
+import { can, isDeveloperRole } from "@/lib/permissions";
 import { useAppStore } from "@/lib/store";
 import type { Priority, Task, TaskStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -109,9 +110,9 @@ function TaskDetailBody({
   const sprintResponsibilities = sprint
     ? state.responsibilities.filter((item) => item.sprintId === sprint.id)
     : [];
-  const blockerCandidates = state.users.filter((user) => user.id !== actor.id);
+  const blockerCandidates = getTeamUsers(state).filter((user) => user.id !== actor.id);
   const defaultRelevantPerson =
-    blockerCandidates.find((user) => user.role === "pm")?.id ??
+    blockerCandidates.find((user) => user.role === "lead")?.id ??
     blockerCandidates.find((user) => user.role === "supervisor")?.id ??
     "";
 
@@ -350,8 +351,8 @@ function TaskDetailBody({
                   onChange={(event) => setAssigneeId(event.target.value)}
                 >
                   <option value="">Unassigned</option>
-                  {state.users
-                    .filter((user) => user.role === "developer")
+                  {getTeamUsers(state)
+                    .filter((user) => isDeveloperRole(user.role))
                     .map((user) => (
                       <option key={user.id} value={user.id}>
                         {user.name}

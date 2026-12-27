@@ -10,9 +10,14 @@ npm run build
 npm run lint
 npm run typecheck
 npm run qa:flow
+npm run qa:teams
+npm run qa:autofill
 npm run qa:tour
 npm run qa:theme
-npm run qa:migrate
 ```
 
-The app starts as an **empty workspace** with one bootstrap **Project Manager** (`Project Manager`, `pm@ergon.local`). Invite a supervisor and developers from **Settings → Team**, create the first sprint as the PM, switch users from **View as** in the top right, let developers plan, and let the supervisor review and approve. All data lives in browser `localStorage`; use **Reset workspace** to return to the empty state. The sun/moon button in the top bar switches between Night Shift (dark) and Daylight (light).
+The app starts as an **empty workspace** with one bootstrap **Project Manager** (`Project Manager`, `pm@ergon.local`) and **no teams yet**. Create the first team from **Workspace** or the Overview guide, then invite a supervisor and developers, create the first sprint as the PM, switch users from **View as**, let developers plan, and let the supervisor review and approve.
+
+**Workspace** lists every team you have, **New team** adds another, and the top-bar team switcher shows which team is active on Board, Planning, Approvals, Insights and everywhere else. Most creation forms include **Fill for me** to draft empty boxes.
+
+All data lives in browser `localStorage` (`ergon-mock-v5`); **Reset workspace** returns to the team-less empty state. The sun/moon button in the top bar switches between Night Shift (dark) and Daylight (light).

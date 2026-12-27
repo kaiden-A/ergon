@@ -11,6 +11,7 @@ import {
   getUser,
 } from "@/lib/domain";
 import { fmtDateTime } from "@/lib/format";
+import { isDeveloperRole } from "@/lib/permissions";
 import { navForRole } from "@/lib/navigation";
 import { useAppStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -39,7 +40,7 @@ export function Sidebar({
   const badgeFor = (href: string): number => {
     if (href !== "/approvals") return 0;
     if (user.role === "supervisor") return pendingPlans + pendingApprovals;
-    if (user.role === "developer") return ownChanges;
+    if (isDeveloperRole(user.role)) return ownChanges;
     return 0;
   };
 

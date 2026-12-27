@@ -33,6 +33,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Progress, RingProgress } from "@/components/ui/progress";
 import {
   getActiveSprint,
+  getActiveTeam,
   getCurrentUser,
   getLevelInfo,
   getOpenBlockers,
@@ -40,6 +41,7 @@ import {
   getSprintProgress,
   getStreak,
   getTasksForUser,
+  getTeamSprints,
   getTeamUsers,
   getUser,
   getUserAchievements,
@@ -73,9 +75,13 @@ export function TeamProfileView({ userId }: { userId: string }) {
   const state = useAppStore();
   const viewer = getCurrentUser(state);
   const target = getUser(state, userId);
+  const activeTeam = getActiveTeam(state);
   const activeSprint = getActiveSprint(state);
   const teamUsers = getTeamUsers(state);
-  const membership = state.teamMembers.find((member) => member.userId === userId);
+  const membership = state.teamMembers.find(
+    (member) =>
+      member.userId === userId && member.teamId === state.activeTeamId,
+  );
 
   const backHref =
     viewer.id === target?.id && viewer.role === "developer"
@@ -141,9 +147,9 @@ export function TeamProfileView({ userId }: { userId: string }) {
   const xp = getXpTotal(state, target.id);
   const level = getLevelInfo(xp);
   const streak = getStreak(state, target.id);
-  const roleTone = target.role === "supervisor" ? "mint" : target.role === "pm" ? "violet" : "info";
+  const roleTone = target.role === "supervisor" ? "mint" : target.role === "lead" ? "violet" : "info";
 
-  const completedSprints = state.sprints
+  const completedSprints = getTeamSprints(state)
     .filter((sprint) => sprint.status === "completed")
     .filter((sprint) => {
       const hasTasks = state.tasks.some(
@@ -152,19 +158,18 @@ export function TeamProfileView({ userId }: { userId: string }) {
       const hasPlan = state.plans.some(
         (plan) => plan.sprintId === sprint.id && plan.userId === target.id,
       );
-      const seedParticipation =
-        sprint.code === "S00" &&
-        state.xpTransactions.some(
-          (tx) => tx.userId === target.id && tx.ruleId === "sprint_finished",
-        );
-      return hasTasks || hasPlan || seedParticipation;
+      return hasTasks || hasPlan;
     });
 
   const permissions = PERMISSION_MATRIX.filter(
     (row) => row.roles[target.role] !== false,
   );
   const targetActivity = state.activity
-    .filter((event) => event.actorId === target.id)
+    .filter(
+      (event) =>
+        event.actorId === target.id &&
+        (!state.activeTeamId || !event.teamId || event.teamId === state.activeTeamId),
+    )
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 7);
   const today = dateOnly(state.demoNow);
@@ -172,7 +177,7 @@ export function TeamProfileView({ userId }: { userId: string }) {
   return (
     <>
       <PageHeader
-        eyebrow={`${ROLE_LABELS[target.role]} profile · ${state.team.name}`}
+        eyebrow={`${ROLE_LABELS[target.role]} profile · ${activeTeam?.name ?? "No team selected"}`}
         title={target.name}
         description={`${target.title}. ${ROLE_DESCRIPTIONS[target.role]}`}
         actions={
@@ -181,7 +186,7 @@ export function TeamProfileView({ userId }: { userId: string }) {
               <ArrowLeft aria-hidden="true" />
               {backLabel}
             </Link>
-            {viewer.role === "pm" ? (
+            {viewer.role === "lead" ? (
               <Link href="/settings?tab=team" className={buttonVariants({ variant: "primary" })}>
                 Manage team
                 <ArrowUpRight aria-hidden="true" />
@@ -556,7 +561,7 @@ export function TeamProfileView({ userId }: { userId: string }) {
               Role &amp; access
             </p>
             <h2 className="serif-accent mt-2 text-[28px] leading-[1.08] text-ink">
-              {ROLE_LABELS[target.role]} in {state.team.name}
+              {ROLE_LABELS[target.role]} in {activeTeam?.name ?? "No team selected"}
             </h2>
             <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-muted">
               {ROLE_DESCRIPTIONS[target.role]}
@@ -577,7 +582,7 @@ export function TeamProfileView({ userId }: { userId: string }) {
             <p className="mt-4 text-[11px] leading-relaxed text-faint">
               {permissions.length} capability group{permissions.length === 1 ? "" : "s"} at this
               scope.{" "}
-              {target.role === "pm"
+              {target.role === "lead"
                 ? "Project managers run workspace setup, sprints, and the board; they do not review plans or decide approval requests."
                 : target.role === "supervisor"
                   ? "Supervisors provide non-technical oversight: they review plans, decide approval requests, and follow team signals."
@@ -630,7 +635,7 @@ export function TeamProfileView({ userId }: { userId: string }) {
                     <Users className="size-3.5" aria-hidden="true" />
                     Team
                   </dt>
-                  <dd className="text-right font-medium text-ink">{state.team.name}</dd>
+                  <dd className="text-right font-medium text-ink">{activeTeam?.name ?? "No team selected"}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-3">
                   <dt className="inline-flex items-center gap-2 text-faint">

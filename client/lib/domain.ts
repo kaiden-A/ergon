@@ -1,11 +1,5 @@
-import {
-  addDaysISO,
-  dateOnly,
-  dayDiff,
-  eachDay,
-  fmtDate,
-  TASK_STATUS_META,
-} from "@/lib/format";
+import { addDaysISO, dateOnly, dayDiff, eachDay, fmtDate, TASK_STATUS_META } from "@/lib/format";
+import { isDeveloperRole } from "@/lib/permissions";
 import { clamp } from "@/lib/utils";
 import type {
   Achievement,
@@ -18,6 +12,7 @@ import type {
   ReviewOutcome,
   Role,
   Sprint,
+  Team,
   Task,
   TeamAchievement,
   User,
@@ -56,10 +51,40 @@ export interface ObjectiveRow {
   doneCount: number;
 }
 
+export function getActiveTeam(state: AppData): Team | undefined {
+  return state.teams.find((team) => team.id === state.activeTeamId) ?? state.teams[0];
+}
+
+export function getTeam(state: AppData, teamId: string): Team | undefined {
+  return state.teams.find((team) => team.id === teamId);
+}
+
+export function getTeamSprints(state: AppData, teamId?: string | null): Sprint[] {
+  const resolvedTeamId = teamId ?? state.activeTeamId ?? state.teams[0]?.id;
+  if (!resolvedTeamId) return [];
+  return state.sprints.filter((sprint) => sprint.teamId === resolvedTeamId);
+}
+
+export function getTeamSprintIds(state: AppData, teamId?: string | null): Set<string> {
+  return new Set(getTeamSprints(state, teamId).map((sprint) => sprint.id));
+}
+
+export function getTeamsForUser(state: AppData, userId = state.currentUserId): Team[] {
+  const user = getUser(state, userId);
+  if (user?.role === "lead") return state.teams;
+  const teamIds = new Set(
+    state.teamMembers
+      .filter((member) => member.userId === userId)
+      .map((member) => member.teamId),
+  );
+  return state.teams.filter((team) => teamIds.has(team.id));
+}
+
 export function getActiveSprint(state: AppData): Sprint | undefined {
+  const teamSprints = getTeamSprints(state);
   return (
-    state.sprints.find((sprint) => sprint.status === "active") ??
-    state.sprints[0]
+    teamSprints.find((sprint) => sprint.status === "active") ??
+    teamSprints[0]
   );
 }
 
@@ -82,29 +107,35 @@ export function getUserName(state: AppData, userId: string | undefined): string 
   return getUser(state, userId)?.name ?? "Unassigned";
 }
 
-export function getTeamUsers(state: AppData): User[] {
-  const ids = new Set(state.teamMembers.map((member) => member.userId));
+export function getTeamUsers(state: AppData, teamId?: string | null): User[] {
+  const resolvedTeamId = teamId ?? state.activeTeamId ?? state.teams[0]?.id;
+  if (!resolvedTeamId) return [];
+  const ids = new Set(
+    state.teamMembers
+      .filter((member) => member.teamId === resolvedTeamId)
+      .map((member) => member.userId),
+  );
   return state.users.filter((user) => ids.has(user.id));
 }
 
-export function getDevelopers(state: AppData): User[] {
-  return getTeamUsers(state).filter((user) => user.role === "developer");
+export function getDevelopers(state: AppData, teamId?: string | null): User[] {
+  return getTeamUsers(state, teamId).filter((user) => isDeveloperRole(user.role));
 }
 
-export function getSupervisors(state: AppData): User[] {
-  return state.users.filter((user) => user.role === "supervisor");
+export function getSupervisors(state: AppData, teamId?: string | null): User[] {
+  return getTeamUsers(state, teamId).filter((user) => user.role === "supervisor");
 }
 
-export function getPrimarySupervisor(state: AppData): User | undefined {
-  return getSupervisors(state)[0];
+export function getPrimarySupervisor(state: AppData, teamId?: string | null): User | undefined {
+  return getSupervisors(state, teamId)[0];
 }
 
-export function getProjectManagers(state: AppData): User[] {
-  return getTeamUsers(state).filter((user) => user.role === "pm");
+export function getLeadDevelopers(state: AppData, teamId?: string | null): User[] {
+  return getTeamUsers(state, teamId).filter((user) => user.role === "lead");
 }
 
-export function getPrimaryProjectManager(state: AppData): User | undefined {
-  return getProjectManagers(state)[0];
+export function getPrimaryLeadDeveloper(state: AppData, teamId?: string | null): User | undefined {
+  return getLeadDevelopers(state, teamId)[0];
 }
 
 export function getSprintWeeks(sprint: Sprint | undefined): SprintWeek[] {
@@ -527,18 +558,20 @@ export function getPendingPlanReviews(state: AppData, sprint = getActiveSprint(s
 }
 
 export function getOpenBlockers(state: AppData, sprintId?: string): Blocker[] {
+  const allowedSprints = sprintId ? new Set([sprintId]) : getTeamSprintIds(state);
   return state.blockers
     .filter(
       (blocker) =>
-        blocker.status === "open" && (!sprintId || blocker.sprintId === sprintId),
+        blocker.status === "open" && allowedSprints.has(blocker.sprintId),
     )
     .sort((a, b) => a.reportedAt.localeCompare(b.reportedAt));
 }
 
 export function getResolvedBlockers(state: AppData, sprintId?: string): Blocker[] {
+  const allowedSprints = sprintId ? new Set([sprintId]) : getTeamSprintIds(state);
   return state.blockers.filter(
     (blocker) =>
-      blocker.status === "resolved" && (!sprintId || blocker.sprintId === sprintId),
+      blocker.status === "resolved" && allowedSprints.has(blocker.sprintId),
   );
 }
 
@@ -583,14 +616,17 @@ export function getUnreadCount(state: AppData, userId: string): number {
 }
 
 export function getActivity(state: AppData, limit = 8): AppData["activity"] {
+  const teamId = state.activeTeamId;
   return [...state.activity]
+    .filter((event) => !teamId || !event.teamId || event.teamId === teamId)
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, limit);
 }
 
-export function getXpTotal(state: AppData, userId: string): number {
+export function getXpTotal(state: AppData, userId: string, teamId?: string | null): number {
+  const resolvedTeamId = teamId ?? state.activeTeamId;
   return state.xpTransactions
-    .filter((tx) => tx.userId === userId)
+    .filter((tx) => tx.userId === userId && (!resolvedTeamId || tx.teamId === resolvedTeamId))
     .reduce((sum, tx) => sum + tx.amount, 0);
 }
 
@@ -630,9 +666,13 @@ export function getLevelInfo(xp: number): LevelInfo {
   };
 }
 
-export function getStreak(state: AppData, userId: string) {
+export function getStreak(state: AppData, userId: string, teamId?: string | null) {
+  const resolvedTeamId = teamId ?? state.activeTeamId ?? "";
   return (
-    state.streaks.find((streak) => streak.userId === userId) ?? {
+    state.streaks.find(
+      (streak) => streak.userId === userId && streak.teamId === resolvedTeamId,
+    ) ?? {
+      teamId: resolvedTeamId,
       userId,
       planningCount: 0,
       reviewCount: 0,
@@ -642,26 +682,34 @@ export function getStreak(state: AppData, userId: string) {
   );
 }
 
-export function getXpTransactionsForUser(state: AppData, userId: string) {
+export function getXpTransactionsForUser(state: AppData, userId: string, teamId?: string | null) {
+  const resolvedTeamId = teamId ?? state.activeTeamId;
   return state.xpTransactions
-    .filter((tx) => tx.userId === userId)
+    .filter((tx) => tx.userId === userId && (!resolvedTeamId || tx.teamId === resolvedTeamId))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export function getUserAchievements(
   state: AppData,
   userId: string,
+  teamId?: string | null,
 ): { achievement: Achievement; earnedAt?: string }[] {
+  const resolvedTeamId = teamId ?? state.activeTeamId ?? "";
   return state.achievements.map((achievement) => {
     const earned = state.userAchievements.find(
-      (item) => item.userId === userId && item.achievementId === achievement.id,
+      (item) =>
+        item.userId === userId &&
+        item.achievementId === achievement.id &&
+        item.teamId === resolvedTeamId,
     );
     return { achievement, earnedAt: earned?.earnedAt };
   });
 }
 
 export function getRecentRecognition(state: AppData, limit = 6) {
+  const teamId = state.activeTeamId ?? "";
   return [...state.userAchievements]
+    .filter((item) => item.teamId === teamId)
     .sort((a, b) => b.earnedAt.localeCompare(a.earnedAt))
     .slice(0, limit)
     .map((item) => ({
@@ -672,6 +720,11 @@ export function getRecentRecognition(state: AppData, limit = 6) {
       user: getUser(state, item.userId),
     }))
     .filter((item) => item.achievement && item.user);
+}
+
+export function getTeamRecognitionCount(state: AppData, teamId?: string | null): number {
+  const resolvedTeamId = teamId ?? state.activeTeamId ?? "";
+  return state.userAchievements.filter((item) => item.teamId === resolvedTeamId).length;
 }
 
 export interface TeamAchievementProgress {
@@ -791,9 +844,11 @@ export function getXpRuleValue(
 }
 
 export function getPendingApprovalCount(state: AppData, userId?: string): number {
+  const allowedSprints = getTeamSprintIds(state);
   return state.approvals.filter(
     (approval) =>
       approval.status === "pending" &&
+      allowedSprints.has(approval.sprintId) &&
       (!userId || approval.requesterId === userId),
   ).length;
 }
@@ -803,14 +858,19 @@ export function getApprovalById(state: AppData, id: string) {
 }
 
 export function getRetrospectives(state: AppData, sprintId?: string) {
+  const allowedSprints = sprintId ? new Set([sprintId]) : getTeamSprintIds(state);
   return state.retrospectives
-    .filter((retro) => !sprintId || retro.sprintId === sprintId)
+    .filter((retro) => allowedSprints.has(retro.sprintId))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export function getApprovalHistory(state: AppData, role: Role, userId: string) {
-  const visibleApprovals = state.approvals.filter((approval) =>
-    role === "developer" ? approval.requesterId === userId : true,
+  const allowedSprints = getTeamSprintIds(state);
+  const ownOnly = isDeveloperRole(role);
+  const visibleApprovals = state.approvals.filter(
+    (approval) =>
+      allowedSprints.has(approval.sprintId) &&
+      (!ownOnly || approval.requesterId === userId),
   );
   const approvalEvents = visibleApprovals.flatMap((approval) =>
     approval.history
@@ -832,7 +892,8 @@ export function getApprovalHistory(state: AppData, role: Role, userId: string) {
     .filter(
       (plan) =>
         plan.reviewedAt &&
-        (role === "developer" ? plan.userId === userId : true),
+        allowedSprints.has(plan.sprintId) &&
+        (!ownOnly || plan.userId === userId),
     )
     .map((plan) => ({
       id: `${plan.id}_review`,

@@ -25,10 +25,12 @@ import {
   getRecentRecognition,
   getStreak,
   getTeamAchievementProgress,
+  getTeamRecognitionCount,
   getUserAchievements,
   getXpTotal,
   getXpTransactionsForUser,
 } from "@/lib/domain";
+import { isDeveloperRole } from "@/lib/permissions";
 import { TONE_CHIP, fmtDate, fmtDateTime, relativeTime } from "@/lib/format";
 import { useAppStore } from "@/lib/store";
 import type { GoalTone, XpRuleId } from "@/lib/types";
@@ -88,13 +90,13 @@ export function AchievementsView() {
         eyebrow={`Achievements · ${getActiveSprint(state)?.code ?? "Workspace"}`}
         title="Momentum, not a scoreboard."
         description={
-          user.role === "developer"
+          isDeveloperRole(user.role)
             ? "Consistency, ownership, and delivered outcomes. No leaderboards."
             : "Recognition for consistency, ownership, and shared outcomes."
         }
       />
 
-      {user.role === "developer" ? (
+      {isDeveloperRole(user.role) ? (
         <DeveloperAchievements userId={user.id} />
       ) : (
         <TeamRecognition />
@@ -289,11 +291,11 @@ function TeamRecognition() {
   const state = useAppStore();
   const developers = getDevelopers(state);
   const recognition = getRecentRecognition(state, 7);
-  const totalBadges = state.userAchievements.length;
+  const totalBadges = getTeamRecognitionCount(state);
   const aliveStreaks = developers.filter(
     (developer) => getStreak(state, developer.id).planningCount >= 2,
   ).length;
-  const allTimeBadges = state.userAchievements.length;
+  const allTimeBadges = totalBadges;
 
   return (
     <div className="grid gap-4 xl:grid-cols-12">
