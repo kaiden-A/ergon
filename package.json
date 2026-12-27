@@ -1,0 +1,17 @@
+{
+  "name": "ergon-opus-mockup",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ERGON — a Night Shift interactive mockup of the developer autonomy and execution platform.",
+  "scripts": {
+    "dev": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix client run start",
+    "lint": "npm --prefix client run lint",
+    "typecheck": "npm --prefix client run typecheck",
+    "qa:tour": "npm --prefix client run qa:tour",
+    "qa:flow": "npm --prefix client run qa:flow",
+    "qa:theme": "npm --prefix client run qa:theme",
+    "qa:migrate": "npm --prefix client run qa:migrate"
+  }
+}

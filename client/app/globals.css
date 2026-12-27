@@ -1,0 +1,373 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-canvas: var(--theme-canvas);
+  --color-surface: var(--theme-surface);
+  --color-raised: var(--theme-raised);
+  --color-hover: var(--theme-hover);
+  --color-line: var(--theme-line);
+  --color-line-strong: var(--theme-line-strong);
+  --color-ink: var(--theme-ink);
+  --color-muted: var(--theme-muted);
+  --color-faint: var(--theme-faint);
+  --color-mint: var(--theme-mint);
+  --color-info: var(--theme-info);
+  --color-violet: var(--theme-violet);
+  --color-amber: var(--theme-amber);
+  --color-coral: var(--theme-coral);
+  --color-rose: var(--theme-rose);
+  --color-tint: var(--theme-tint);
+  --color-rail: var(--theme-rail);
+  --color-accent-contrast: var(--theme-accent-contrast);
+  --color-overlay: var(--theme-overlay);
+  --color-control: var(--theme-control);
+
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --sidebar-width: 220px;
+  --radius-panel: 14px;
+
+  --theme-canvas: #090d0c;
+  --theme-surface: #101614;
+  --theme-raised: #151d1a;
+  --theme-hover: #1c2722;
+  --theme-line: rgba(234, 244, 238, 0.09);
+  --theme-line-strong: rgba(234, 244, 238, 0.18);
+  --theme-ink: #eff4f0;
+  --theme-muted: #97a69e;
+  --theme-faint: #6c7b73;
+  --theme-mint: #8de2b0;
+  --theme-info: #9baeff;
+  --theme-violet: #b9a6ff;
+  --theme-amber: #f2b45e;
+  --theme-coral: #ff7a6e;
+  --theme-rose: #f18fbf;
+  --theme-tint: rgba(255, 255, 255, 0.78);
+  --theme-rail: #0b110f;
+  --theme-accent-contrast: #07130d;
+  --theme-overlay: rgba(0, 0, 0, 0.65);
+  --theme-control: rgba(255, 255, 255, 0.085);
+  --theme-glow: rgba(141, 226, 176, 0.035);
+  --theme-scrollbar: rgba(234, 244, 238, 0.16);
+  --theme-selection-bg: rgba(141, 226, 176, 0.28);
+  --theme-selection-ink: #f4faf6;
+  --shadow-color: rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 24px 60px -24px var(--shadow-color);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --theme-canvas: #f5f4ef;
+  --theme-surface: #ffffff;
+  --theme-raised: #fbfaf7;
+  --theme-hover: #efeee8;
+  --theme-line: rgba(20, 28, 24, 0.1);
+  --theme-line-strong: rgba(20, 28, 24, 0.2);
+  --theme-ink: #141b17;
+  --theme-muted: #4f5c55;
+  --theme-faint: #66736c;
+  --theme-mint: #157a54;
+  --theme-info: #3f5fd0;
+  --theme-violet: #6c4fd8;
+  --theme-amber: #9a5b00;
+  --theme-coral: #c8463a;
+  --theme-rose: #b34a85;
+  --theme-tint: #14201a;
+  --theme-rail: #efeee8;
+  --theme-accent-contrast: #ffffff;
+  --theme-overlay: rgba(18, 26, 22, 0.36);
+  --theme-control: #ffffff;
+  --theme-glow: rgba(21, 122, 84, 0.05);
+  --theme-scrollbar: rgba(20, 28, 24, 0.18);
+  --theme-selection-bg: rgba(21, 122, 84, 0.18);
+  --theme-selection-ink: #141b17;
+  --shadow-color: rgba(24, 34, 28, 0.16);
+  --shadow-pop: 0 24px 60px -30px var(--shadow-color);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--theme-scrollbar) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--theme-scrollbar);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html {
+  background: var(--color-canvas);
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-feature-settings: "ss01" on, "cv11" on;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--theme-selection-bg);
+  color: var(--theme-selection-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-mint);
+  outline-offset: 2px;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-canvas {
+  position: relative;
+  isolation: isolate;
+}
+
+.app-canvas::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(760px 420px at 24% -10%, var(--theme-glow), transparent 64%);
+}
+
+@layer components {
+  .eyebrow {
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.3;
+    text-transform: none;
+    color: var(--color-faint);
+  }
+
+  .panel,
+  .panel-raised {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+  }
+
+  .panel-raised {
+    box-shadow: none;
+  }
+
+  .shadow-pop {
+    box-shadow: var(--shadow-pop);
+  }
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.serif-accent {
+  font-family: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.dotted-rule {
+  background-image: linear-gradient(
+    to right,
+    var(--theme-line-strong) 35%,
+    transparent 0%
+  );
+  background-position: bottom;
+  background-size: 7px 1px;
+  background-repeat: repeat-x;
+}
+
+.animate-fade-in {
+  animation: fade-in 180ms ease-out both;
+}
+
+.animate-rise {
+  animation: rise 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-pop {
+  animation: pop 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sheet-right {
+  animation: sheet-right 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sheet-left {
+  animation: sheet-left 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-dialog {
+  animation: dialog-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-toast-in {
+  animation: toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-pulse-once {
+  animation: pulse-once 600ms ease-out both;
+}
+
+.animate-shimmer {
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.03) 20%,
+    rgba(141, 226, 176, 0.09) 40%,
+    rgba(255, 255, 255, 0.03) 60%
+  );
+  background-size: 220% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sheet-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes sheet-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pulse-once {
+  0% {
+    box-shadow: 0 0 0 0 rgba(141, 226, 176, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(141, 226, 176, 0);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+input[type="date"],
+input[type="time"] {
+  color-scheme: inherit;
+}
+
+select option {
+  background-color: var(--theme-raised);
+  color: var(--theme-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
