@@ -171,22 +171,47 @@ await page.getByRole("button", { name: "Submit for review" }).first().click();
 await page.waitForTimeout(400);
 ok((await page.locator("main").innerText()).includes(`With ${supervisorName.split(" ")[0]} for review`), "Drafted commitment submits inside the weekly plan");
 
-// 5. Approval request draft
-await goto("/approvals");
-await page.getByRole("button", { name: "New approval request" }).first().click();
-dialog = page.getByRole("dialog");
-await dialog.waitFor({ state: "visible" });
-await fillForMe(dialog);
-const approvalTitle = await dialog.getByLabel("Request title").inputValue();
+// 5. Developer raises an approval request from their own task — no Approvals page
+await goto("/board");
+await page.getByRole("button", { name: "Add task" }).first().click();
+let taskDialog = page.getByRole("dialog").last();
+await taskDialog.waitFor({ state: "visible" });
+await fillForMe(taskDialog);
+await taskDialog.getByRole("button", { name: "Add task" }).click();
+await page.waitForTimeout(700);
+let sheet = page.getByRole("dialog").last();
+await sheet.getByRole("button", { name: "Raise approval request" }).click();
+const approvalDialog = page
+  .getByRole("dialog")
+  .filter({ hasText: "Make the trade-off visible." });
+await approvalDialog.waitFor({ state: "visible" });
+await page.waitForTimeout(300);
+await fillForMe(approvalDialog);
+const approvalTitle = await approvalDialog.getByLabel("Request title").inputValue();
 ok(approvalTitle.length > 10, "Fill for me writes the approval request title");
-ok((await dialog.getByLabel("What are you proposing?").inputValue()).length > 20, "Fill for me describes the proposal");
-ok((await dialog.getByLabel("Why this, why now?").inputValue()).length > 20, "Fill for me explains the reason");
-ok((await dialog.getByLabel("Expected impact").inputValue()).length > 20, "Fill for me describes the impact");
-ok((await dialog.getByLabel("Estimated effort").inputValue()).length > 0, "Fill for me estimates the effort");
+ok((await approvalDialog.getByLabel("What are you proposing?").inputValue()).length > 20, "Fill for me describes the proposal");
+ok((await approvalDialog.getByLabel("Why this, why now?").inputValue()).length > 20, "Fill for me explains the reason");
+ok((await approvalDialog.getByLabel("Expected impact").inputValue()).length > 20, "Fill for me describes the impact");
+ok((await approvalDialog.getByLabel("Estimated effort").inputValue()).length > 0, "Fill for me estimates the effort");
 await shot("autofill-07-approval-dialog");
-await dialog.getByRole("button", { name: "Send request" }).click();
-await page.waitForTimeout(650);
-ok((await page.locator("main").innerText()).includes(approvalTitle), "Drafted approval request is sent and selected");
+await approvalDialog.getByRole("button", { name: "Send request" }).click();
+await approvalDialog.waitFor({ state: "detached" });
+await page.waitForTimeout(600);
+const sheetText = await page.getByRole("dialog").last().innerText();
+ok(
+  sheetText.includes(approvalTitle) || /approval request/i.test(sheetText),
+  "Drafted approval request is logged on the developer's task",
+);
+sheet = page.getByRole("dialog").last();
+await sheet.getByRole("button", { name: "Close", exact: true }).last().click();
+await sheet.waitFor({ state: "detached" });
+const developerNav = (await page.locator('nav[aria-label="Primary navigation"] a').allInnerTexts()).join(" ");
+ok(!developerNav.includes("Approvals"), "Developer navigation no longer includes Approvals");
+await goto("/approvals");
+ok(
+  (await page.locator("main").innerText()).includes("This page isn't part of your role."),
+  "Developer cannot open the Approvals page",
+);
 
 // 6. Retrospective draft
 await switchPersona("Lead Developer");

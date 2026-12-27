@@ -584,7 +584,7 @@ export function TeamProfileView({ userId }: { userId: string }) {
               {permissions.length} capability group{permissions.length === 1 ? "" : "s"} at this
               scope.{" "}
               {target.role === "lead"
-                ? "Lead developers run workspace setup, sprints, and the board, and also own their own weekly plans and tasks. Supervisors still review and approve plans."
+                ? "Lead developers run workspace setup, sprints, the board, and their own plans and tasks, and can review teammates' plans and requests. Nobody can approve their own work."
                 : target.role === "supervisor"
                   ? "Supervisors provide non-technical oversight: they review plans, decide approval requests, and follow team signals."
                   : "Developers own their weekly plans, tasks, blockers, and approval requests; they do not manage the workspace."}

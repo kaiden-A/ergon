@@ -49,6 +49,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/input";
 import {
+  canMoveTask,
   getActiveSprint,
   getActiveTeam,
   getCurrentUser,
@@ -274,6 +275,14 @@ export function BoardView() {
     const target = overId.slice(4) as TaskStatus;
     const task = state.tasks.find((item) => item.id === taskId);
     if (!task || task.status === target) return;
+    if (!canMoveTask(task, actor)) {
+      toast.error(
+        task.assigneeId
+          ? "Only the assignee can move this task forward."
+          : "Only a lead developer can move an unassigned task.",
+      );
+      return;
+    }
     const result = state.moveTask(taskId, target);
     if (!result.ok) {
       toast.error(result.message ?? "Could not move the task.");
@@ -347,7 +356,9 @@ export function BoardView() {
         description={
           isCompleted
             ? "This sprint is complete and read-only."
-            : "Drag work across columns. Open a task for detail."
+            : canEdit
+              ? "Only the assignee can move a task forward. Open a task for detail."
+              : "Read-only board. Open a task for detail."
         }
         actions={
           <>
@@ -850,6 +861,8 @@ function TaskCard({
   onOpenTask: (taskId: string) => void;
 }) {
   const state = useAppStore();
+  const actor = getCurrentUser(state);
+  const canMove = canEdit && canMoveTask(task, actor);
   const assignee = getUser(state, task.assigneeId);
   const responsibility = state.responsibilities.find(
     (item) => item.id === task.responsibilityId,
@@ -862,7 +875,7 @@ function TaskCard({
   const overdue = Boolean(task.dueDate && task.status !== "done" && task.dueDate < today);
   const { listeners, setNodeRef, isDragging } = useDraggable({
     id: task.id,
-    disabled: !canEdit,
+    disabled: !canMove,
   });
 
   return (
@@ -882,17 +895,17 @@ function TaskCard({
           <PriorityBadge priority={task.priority} />
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
-          {canEdit ? (
+          {canMove ? (
             <span
               aria-hidden="true"
               {...listeners}
               className="-mr-0.5 inline-flex size-6 cursor-grab touch-none items-center justify-center rounded-md text-faint transition-colors hover:bg-tint/[0.07] hover:text-muted active:cursor-grabbing"
-              title="Drag to move. Keyboard and touch users can use the menu."
+              title="Drag your task to move it. Keyboard and touch users can use the menu."
             >
               <GripVertical className="size-3.5" />
             </span>
           ) : null}
-          <CardMoveMenu task={task} canEdit={canEdit} />
+          <CardMoveMenu task={task} canEdit={canEdit} canMove={canMove} />
         </div>
       </div>
 
@@ -1033,8 +1046,17 @@ function TaskCardOverlay({ task }: { task: Task }) {
   );
 }
 
-function CardMoveMenu({ task, canEdit }: { task: Task; canEdit: boolean }) {
+function CardMoveMenu({
+  task,
+  canEdit,
+  canMove,
+}: {
+  task: Task;
+  canEdit: boolean;
+  canMove: boolean;
+}) {
   const state = useAppStore();
+  const assignee = getUser(state, task.assigneeId);
   const moveTo = (status: TaskStatus) => {
     if (status === task.status) return;
     const result = state.moveTask(task.id, status);
@@ -1069,12 +1091,20 @@ function CardMoveMenu({ task, canEdit }: { task: Task; canEdit: boolean }) {
               Now in {TASK_STATUS_META[task.status].label}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            {TASK_STATUSES.filter((status) => status !== task.status).map((status) => (
-              <DropdownMenuItem key={status} onSelect={() => moveTo(status)}>
-                <span className={cn("size-1.5 rounded-full", TASK_STATUS_META[status].dot)} aria-hidden="true" />
-                <span className="flex-1">Move to {TASK_STATUS_META[status].label}</span>
+            {canMove ? (
+              TASK_STATUSES.filter((status) => status !== task.status).map((status) => (
+                <DropdownMenuItem key={status} onSelect={() => moveTo(status)}>
+                  <span className={cn("size-1.5 rounded-full", TASK_STATUS_META[status].dot)} aria-hidden="true" />
+                  <span className="flex-1">Move to {TASK_STATUS_META[status].label}</span>
+                </DropdownMenuItem>
+              ))
+            ) : (
+              <DropdownMenuItem disabled className="whitespace-normal text-[11px] leading-relaxed text-faint">
+                {task.assigneeId
+                  ? `Only ${assignee?.name ?? "the assignee"} can move this task.`
+                  : "Only a lead developer can move unassigned work."}
               </DropdownMenuItem>
-            ))}
+            )}
           </>
         ) : (
           <DropdownMenuItem disabled className="text-[11px] text-faint">

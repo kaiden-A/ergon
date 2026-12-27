@@ -145,9 +145,11 @@ export function navItemForPath(pathname: string): NavItem | undefined {
 export function mobileNavForRole(role: Role): NavItem[] {
   const items = navForRole(role);
   const preferred =
-    role === "developer" || role === "lead"
-      ? ["/", "/workspace", "/board", "/timeline", "/approvals"]
-      : ["/", "/workspace", "/timeline", "/approvals", "/insights"];
+    role === "developer"
+      ? ["/", "/workspace", "/board", "/timeline", "/my-tasks"]
+      : role === "lead"
+        ? ["/", "/workspace", "/board", "/timeline", "/approvals"]
+        : ["/", "/workspace", "/timeline", "/approvals", "/insights"];
   return preferred
     .map((href) => items.find((item) => item.href === href))
     .filter((item): item is NavItem => Boolean(item));

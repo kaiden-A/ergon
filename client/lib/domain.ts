@@ -208,6 +208,16 @@ export function getTask(state: AppData, taskId: string): Task | undefined {
   return state.tasks.find((task) => task.id === taskId);
 }
 
+/**
+ * Only the person doing the work can move a task forward.
+ * Unassigned work can be placed by a lead developer until somebody owns it.
+ */
+export function canMoveTask(task: Task, user: User): boolean {
+  if (!isDeveloperRole(user.role)) return false;
+  if (task.assigneeId) return task.assigneeId === user.id;
+  return user.role === "lead";
+}
+
 export function getOpenBlockersForTask(
   state: AppData,
   taskId: string,
@@ -903,7 +913,7 @@ export function getRetrospectives(state: AppData, sprintId?: string) {
 
 export function getApprovalHistory(state: AppData, role: Role, userId: string) {
   const allowedSprints = getTeamSprintIds(state);
-  const ownOnly = isDeveloperRole(role);
+  const ownOnly = role === "developer";
   const visibleApprovals = state.approvals.filter(
     (approval) =>
       allowedSprints.has(approval.sprintId) &&

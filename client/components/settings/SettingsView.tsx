@@ -778,9 +778,11 @@ function TeamTab() {
         </ul>
 
         <p className="mt-3 border-t border-line pt-3.5 text-[11px] leading-relaxed text-faint">
-          Lead developers run setup, people, rules, sprints, and the board, and also own weekly plans
-          and tasks. Supervisors review plans, decide approval requests, and follow team insights.
-          Developers own weekly plans, tasks, and approval requests. Notifications update automatically.
+          Lead developers run setup, people, rules, sprints, and the board, own weekly plans
+          and tasks, and review teammates&apos; plans and requests. Supervisors review plans,
+          decide approval requests, and follow team insights. Developers own weekly plans,
+          tasks, and requests, and raise approval requests from their tasks. Nobody can approve
+          their own work. Notifications update automatically.
         </p>
       </section>
 

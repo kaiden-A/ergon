@@ -6,12 +6,11 @@ import { RotateCcw } from "lucide-react";
 import { Brand } from "@/components/shell/Brand";
 import {
   getActiveSprint,
-  getPendingApprovalCount,
   getPendingPlanReviews,
+  getTeamSprintIds,
   getUser,
 } from "@/lib/domain";
 import { fmtDateTime } from "@/lib/format";
-import { isDeveloperRole } from "@/lib/permissions";
 import { navForRole } from "@/lib/navigation";
 import { useAppStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -31,16 +30,21 @@ export function Sidebar({
   const team = items.filter((item) => item.group === "team");
   const footer = items.filter((item) => item.group === "footer");
   const sprint = getActiveSprint(state);
-  const pendingPlans = getPendingPlanReviews(state).length;
-  const pendingApprovals = getPendingApprovalCount(state);
-  const ownChanges = state.plans.filter(
-    (plan) => plan.userId === user.id && plan.status === "changes_requested",
+  const teamSprintIds = getTeamSprintIds(state);
+  const pendingPlans = getPendingPlanReviews(state).filter(
+    (plan) => !(user.role === "lead" && plan.userId === user.id),
   ).length;
-
+  const pendingApprovals = state.approvals.filter(
+    (approval) =>
+      approval.status === "pending" &&
+      teamSprintIds.has(approval.sprintId) &&
+      !(user.role === "lead" && approval.requesterId === user.id),
+  ).length;
   const badgeFor = (href: string): number => {
     if (href !== "/approvals") return 0;
-    if (user.role === "supervisor") return pendingPlans + pendingApprovals;
-    if (isDeveloperRole(user.role)) return ownChanges;
+    if (user.role === "supervisor" || user.role === "lead") {
+      return pendingPlans + pendingApprovals;
+    }
     return 0;
   };
 

@@ -17,7 +17,9 @@ npm run qa:tour
 npm run qa:theme
 ```
 
-The app starts as an **empty workspace** with one bootstrap **Lead Developer** (`Lead Developer`, `lead@ergon.local`) and **no teams yet**. Create the first team from **Workspace** or the Overview guide, then invite a supervisor and developers, create the first sprint, plan the week as a developer or lead developer, and review as the supervisor.
+The app starts as an **empty workspace** with one bootstrap **Lead Developer** (`Lead Developer`, `lead@ergon.local`) and **no teams yet**. Create the first team from **Workspace** or the Overview guide, then invite a supervisor and developers, create the first sprint, plan the week as a developer or lead developer, and review as a lead developer or supervisor. Normal developers have no Approvals page; they raise approval requests from their own task or an approved plan.
+
+**Task ownership:** only the assignee can move a task to another column. Unassigned tasks can only be moved by a lead developer. Non-assignees get no drag handle, no move menu actions and no status selector in the task sheet.
 
 **Timeline** is the shared six-month roadmap in the main nav, shaped by the lead developer and supervisor. Everyone can see the current phase, the highlighted focus and phase emails. Weekly **Planning** stays available to lead developers and developers from the **Open planning** button on Overview (or `/planning`).
 

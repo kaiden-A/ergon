@@ -8,7 +8,7 @@ import {
   dayDiff,
   fmtDate,
 } from "@/lib/format";
-import { getActiveSprint, getSprintWeeks } from "@/lib/domain";
+import { canMoveTask, getActiveSprint, getSprintWeeks } from "@/lib/domain";
 import type { SprintWeek } from "@/lib/domain";
 import { can, isDeveloperRole } from "@/lib/permissions";
 import { createEmptyData } from "@/lib/initial-data";
@@ -624,6 +624,12 @@ function supervisorIds(draft: StoreDraft): string[] {
     .map((user) => user.id);
 }
 
+function reviewerIds(draft: StoreDraft, excludeUserId?: string): string[] {
+  return [...new Set([...supervisorIds(draft), ...leadDeveloperIds(draft)])].filter(
+    (id) => id !== excludeUserId,
+  );
+}
+
 function leadDeveloperIds(draft: StoreDraft): string[] {
   const teamId = draft.activeTeamId;
   if (!teamId) return [];
@@ -870,6 +876,15 @@ export const useAppStore = create<AppStore>()(
             }
             if (!can(actor.role, "edit_tasks")) {
               result = { ok: false, message: "Your role has read-only access to the board." };
+              return;
+            }
+            if (!canMoveTask(task, actor)) {
+              result = {
+                ok: false,
+                message: task.assigneeId
+                  ? "Only the assignee can move this task to another column."
+                  : "Only a lead developer can move an unassigned task.",
+              };
               return;
             }
             const at = tick(draft);
@@ -1554,9 +1569,9 @@ export const useAppStore = create<AppStore>()(
               }
             }
             const unlocked = evaluateAchievements(draft, actor.id, at);
-            for (const supervisorId of supervisorIds(draft)) {
+            for (const reviewerId of reviewerIds(draft, actor.id)) {
               addNotification(draft, {
-                userId: supervisorId,
+                userId: reviewerId,
                 kind: "plan_review",
                 title: `${actor.name} ${isResubmission ? "resubmitted" : "submitted"} a ${weekLabel} plan`,
                 body: `${commitments.length} commitment${commitments.length === 1 ? "" : "s"} · ${isResubmission ? "updated after feedback" : "ready for review"}.`,
@@ -1590,12 +1605,16 @@ export const useAppStore = create<AppStore>()(
           produce((draft: StoreDraft) => {
             const actor = currentUser(draft);
             if (!can(actor.role, "review_plans")) {
-              result = { ok: false, message: "Only a supervisor can review weekly plans." };
+              result = { ok: false, message: "Only a supervisor or lead developer can review weekly plans." };
               return;
             }
             const plan = draft.plans.find((item) => item.id === planId);
             if (!plan) {
               result = { ok: false, message: "That plan no longer exists." };
+              return;
+            }
+            if (plan.userId === actor.id) {
+              result = { ok: false, message: "You cannot review your own weekly plan." };
               return;
             }
             if (plan.status !== "submitted") {
@@ -1857,9 +1876,9 @@ export const useAppStore = create<AppStore>()(
               at,
             );
             const unlocked = evaluateAchievements(draft, actor.id, at);
-            for (const supervisorId of supervisorIds(draft)) {
+            for (const reviewerId of reviewerIds(draft, actor.id)) {
               addNotification(draft, {
-                userId: supervisorId,
+                userId: reviewerId,
                 kind: "review",
                 title: `${actor.name} submitted a ${weekLabel} reflection`,
                 body: `${completeCount} of ${commitments.length} commitments completed. The context is in Team Insights.`,
@@ -2005,9 +2024,9 @@ export const useAppStore = create<AppStore>()(
               href: `/approvals?tab=requests&id=${id}`,
               at,
             });
-            for (const supervisorId of supervisorIds(draft)) {
+            for (const reviewerId of reviewerIds(draft, actor.id)) {
               addNotification(draft, {
-                userId: supervisorId,
+                userId: reviewerId,
                 kind: "approval",
                 title: `${actor.name} requested approval: ${input.title.trim()}`,
                 body: `${approvalKindLabel(input.kind)} · ${input.effort.trim()}. Review the reason and expected impact.`,
@@ -2027,12 +2046,16 @@ export const useAppStore = create<AppStore>()(
           produce((draft: StoreDraft) => {
             const actor = currentUser(draft);
             if (!can(actor.role, "decide_approvals")) {
-              result = { ok: false, message: "Only a supervisor can decide approval requests." };
+              result = { ok: false, message: "Only a supervisor or lead developer can decide approval requests." };
               return;
             }
             const approval = draft.approvals.find((item) => item.id === approvalId);
             if (!approval) {
               result = { ok: false, message: "That approval request no longer exists." };
+              return;
+            }
+            if (approval.requesterId === actor.id) {
+              result = { ok: false, message: "You cannot decide your own approval request." };
               return;
             }
             if (approval.status !== "pending") {

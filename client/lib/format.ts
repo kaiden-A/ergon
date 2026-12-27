@@ -267,7 +267,7 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
     "Owns their execution: weekly plans, tasks, blockers, reviews, and ideas.",
   supervisor:
     "Non-technical oversight: reviews weekly plans, decides approval requests, and follows team signals.",
-  lead: "Leads delivery and still builds: creates teams and sprints, runs the board, sets workspace rules, and owns weekly plans and tasks like a developer.",
+  lead: "Leads delivery and still builds: creates teams and sprints, runs the board, sets workspace rules, reviews teammates' plans and requests, and owns weekly plans and tasks like a developer.",
 };
 
 export const TONE_CHIP: Record<GoalTone, string> = {

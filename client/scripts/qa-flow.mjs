@@ -225,14 +225,43 @@ await page.waitForTimeout(500);
 dialog = page.getByRole("dialog");
 ok((await dialog.innerText()).includes("Build the first feature"), "First task opens in the task sheet");
 ok((await dialog.innerText()).includes("ERG-101"), "First task gets key ERG-101");
+ok(
+  (await dialog.locator("#task-status-select").count()) === 0,
+  "Lead developer gets no status control on a task assigned to someone else",
+);
+ok(
+  (await dialog.innerText()).includes("Only Aisyah Rahman can move this task."),
+  "Task sheet explains that only the assignee can move it",
+);
 await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
 await dialog.waitFor({ state: "detached" });
 main = await page.locator("main").innerText();
 ok(main.includes("Build the first feature"), "First task appears on the board");
 await shot("empty-06-first-task");
+await page.getByRole("button", { name: "Actions for ERG-101" }).click();
+const taskMenu = await page.getByRole("menu").innerText();
+ok(taskMenu.includes("Only Aisyah Rahman can move this task."), "Board move menu blocks non-assignees");
+ok(!taskMenu.includes("Move to"), "No move actions appear for another person's task");
+await page.keyboard.press("Escape");
 
-// 6. Developer creates and submits the first weekly plan
+// 6. Assignee moves their task; developer creates and submits the first weekly plan
 await switchPersona("Aisyah Rahman");
+await goto("/board");
+await page.getByRole("button", { name: /Build the first feature/ }).first().click();
+dialog = page.getByRole("dialog");
+await dialog.waitFor({ state: "visible" });
+ok(
+  (await dialog.locator("#task-status-select").count()) === 1,
+  "Assignee can move their own task",
+);
+await dialog.locator("#task-status-select").selectOption("in_progress");
+await page.waitForTimeout(500);
+ok(
+  (await dialog.locator("#task-status-select").inputValue()) === "in_progress",
+  "Assignee moves their task to the next step",
+);
+await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+await dialog.waitFor({ state: "detached" });
 await goto("/planning");
 main = await page.locator("main").innerText();
 ok(main.includes("Not started") || main.includes("Start with one outcome"), "First weekly plan starts empty");
@@ -252,13 +281,27 @@ ok(toast.includes("+40 XP"), "Submitting the first plan awards XP");
 ok((await page.locator("main").innerText()).includes("With Ziqry for review"), "First plan moves to review");
 await shot("empty-07-first-plan");
 
-// 7. Supervisor reviews and approves the first plan
+// 7. Lead developer and supervisor can review plans; nobody reviews their own
+await switchPersona("Lead Developer");
+await goto("/approvals");
+main = await page.locator("main").innerText();
+ok(
+  !main.includes("This page isn't part of your role.") && main.includes("1 plan awaiting your review"),
+  "Lead developer sees a teammate's submitted plan in the Approvals queue",
+);
+await page.getByRole("button", { name: /Aisyah Rahman/ }).first().click();
+let panel = page.locator("section[aria-label*='Aisyah Rahman']");
+await panel.waitFor({ state: "visible" });
+ok(
+  (await panel.getByRole("button", { name: "Approve plan" }).count()) === 1,
+  "Lead developer can review a teammate's plan",
+);
 await switchPersona("Ziqry Hakim");
 await goto("/approvals");
 main = await page.locator("main").innerText();
-ok(main.includes("1 plan awaiting review"), "Supervisor sees the first submitted plan in the queue");
+ok(/1 plan awaiting your review/.test(main), "Supervisor sees the first submitted plan in the queue");
 await page.getByRole("button", { name: /Aisyah Rahman/ }).first().click();
-const panel = page.locator("section[aria-label*='Aisyah Rahman']");
+panel = page.locator("section[aria-label*='Aisyah Rahman']");
 await panel.waitFor({ state: "visible" });
 await panel.getByLabel("Feedback for Aisyah Rahman").fill("Clear first plan. Go ahead.");
 await panel.getByRole("button", { name: "Approve plan" }).click();
@@ -279,27 +322,16 @@ await goto("/settings?tab=team");
 main = await page.locator("main").innerText();
 ok(main.includes("That setting belongs to a lead developer."), "Supervisor cannot manage team settings");
 
-// 10. Lead developer also works as a developer, but never approves plans
+// 10. Lead developer also works as a developer and reviews others, but never their own work
 await switchPersona("Lead Developer");
 await goto("/settings?tab=team");
 ok((await page.locator("main").innerText()).includes("Invite member"), "Lead developer still owns team setup");
 await goto("/");
 main = await page.locator("main").innerText();
-ok(main.includes("With your supervisor") && main.includes("Queue clear"), "Approved work leaves the supervisor queue and returns to the lead overview");
+ok(main.includes("Review queue") && main.includes("Queue clear"), "Approved work clears the lead review queue");
 const leadReviewButtonCount = await page.getByRole("button", { name: /Approve plan|Approve|Request changes/ }).count();
-ok(leadReviewButtonCount === 0, "Lead developer overview has no approval controls");
+ok(leadReviewButtonCount === 0, "Lead developer overview has no inline approval controls");
 await shot("empty-09-lead-delivery");
-await goto("/approvals");
-main = await page.locator("main").innerText();
-ok(
-  !main.includes("This page isn't part of your role.") &&
-    main.includes("Approvals") &&
-    main.includes("Approval requests"),
-  "Lead developer can open Approvals for their own plans and requests",
-);
-const approvalsReviewButtons = await page.getByRole("button", { name: /Approve plan|Request changes/ }).count();
-ok(approvalsReviewButtons === 0, "Lead developer gets no plan review controls");
-await shot("empty-10-lead-approvals");
 await goto("/planning");
 main = await page.locator("main").innerText();
 ok(
@@ -307,14 +339,63 @@ ok(
     main.includes("A few clear outcomes for the week."),
   "Lead developer can open Planning and own a weekly plan",
 );
+await page.getByRole("button", { name: "Add commitment" }).first().click();
+dialog = page.getByRole("dialog");
+await dialog.waitFor({ state: "visible" });
+await dialog.getByRole("button", { name: "Fill for me" }).click();
+await page.waitForTimeout(300);
+await dialog.getByRole("button", { name: "Add commitment" }).click();
+await dialog.waitFor({ state: "detached" });
+await page.waitForTimeout(400);
+await page.getByRole("button", { name: "Submit for review" }).first().click();
+await page.waitForTimeout(500);
+await goto("/approvals");
+main = await page.locator("main").innerText();
+ok(
+  !main.includes("This page isn't part of your role.") && main.includes("Approvals"),
+  "Lead developer can open Approvals as a reviewer",
+);
+panel = page.locator("section[aria-label*='Lead Developer']");
+await panel.waitFor({ state: "visible" });
+await page.waitForTimeout(300);
+ok(
+  (await panel.innerText()).includes("Your own plan is waiting for another reviewer."),
+  "Lead developer cannot review their own weekly plan",
+);
+ok(
+  (await panel.getByRole("button", { name: "Approve plan" }).count()) === 0 &&
+    (await panel.getByRole("button", { name: "Request changes" }).count()) === 0,
+  "No review controls appear on the lead developer's own plan",
+);
+await shot("empty-10-lead-own-plan");
+await switchPersona("Ziqry Hakim");
+await goto("/approvals");
+panel = page.locator("section[aria-label*='Lead Developer']");
+await panel.waitFor({ state: "visible" });
+ok(
+  (await panel.getByRole("button", { name: "Approve plan" }).count()) === 1,
+  "Supervisor can review the lead developer's submitted plan",
+);
+await panel.getByRole("button", { name: "Approve plan" }).click();
+toast = await toastText();
+ok(toast.includes("notified"), "Supervisor approves the lead developer's plan");
 await goto("/my-tasks");
+await switchPersona("Lead Developer");
 main = await page.locator("main").innerText();
 ok(
   !main.includes("This page isn't part of your role.") && main.includes("My tasks"),
   "Lead developer can open My tasks for their own work",
 );
 
-// 11. Reset workspace clears everything again
+// 11. Normal developers have no Approvals page
+await switchPersona("Aisyah Rahman");
+const developerNav = (await page.locator('nav[aria-label="Primary navigation"] a').allInnerTexts()).join(" ");
+ok(!developerNav.includes("Approvals"), "Developer navigation excludes Approvals");
+await goto("/approvals");
+main = await page.locator("main").innerText();
+ok(main.includes("This page isn't part of your role."), "Developer cannot open the Approvals page");
+
+// 12. Reset workspace clears everything again
 await page.getByRole("button", { name: "Switch persona" }).click();
 await page.getByRole("menuitem", { name: "Reset workspace" }).click();
 await page.waitForTimeout(700);

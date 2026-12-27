@@ -672,10 +672,10 @@ function LeadOverview() {
         title="Delivery overview"
         description={
           sprint
-            ? `${sprint.code} is in motion. Keep the board clear, do your own work, and leave plan approvals to your supervisor.`
+            ? `${sprint.code} is in motion. Keep the board clear, do your own work, and review team plans when they land.`
             : !hasTeamProfile
               ? "Start by creating your team. As lead developer you run setup and the board, and still plan and build your own work."
-              : "You lead the workspace and the board, and still own your own plans and tasks. Leave approvals to your supervisor."
+              : "You lead the workspace and the board, and still own your own plans and tasks. You and your supervisor can review team plans."
         }
         actions={
           <>
@@ -720,9 +720,9 @@ function LeadOverview() {
         </div>
         <div className="border-t border-line p-4 sm:border-t-0 sm:p-5">
           <Stat
-            label="With supervisor"
+            label="Awaiting review"
             value={`${waitingTotal}`}
-            hint={waitingTotal > 0 ? "Plans and requests waiting" : "Nothing waiting"}
+            hint={waitingTotal > 0 ? "Plans and requests in the queue" : "Nothing waiting"}
           />
         </div>
         <div className="border-l border-t border-line p-4 sm:border-l-0 sm:border-t-0 sm:p-5">
@@ -740,7 +740,7 @@ function LeadOverview() {
             <section className="panel p-4 sm:p-5" aria-labelledby="supervisor-queue-title">
               <div className="flex items-center justify-between gap-3">
                 <h2 id="supervisor-queue-title" className="text-sm font-medium text-ink">
-                  With your supervisor
+                  Review queue
                 </h2>
                 <span className="text-xs text-faint">
                   {waitingTotal === 0 ? "Queue clear" : `${waitingTotal} waiting`}
@@ -801,8 +801,8 @@ function LeadOverview() {
                 </ul>
               )}
               <p className="mt-3 border-t border-line pt-3 text-[11px] leading-relaxed text-faint">
-                Plan reviews and approval decisions belong to supervisors. Decisions appear in
-                Insights and on the board.
+                Lead developers and supervisors can review team plans and approval requests.
+                Nobody can approve their own. Decisions appear in Insights and on the board.
               </p>
             </section>
           ) : null}
@@ -882,11 +882,12 @@ function LeadOverview() {
             <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-muted">
               <li>
                 <span className="font-medium text-ink">Lead developer (you):</span> workspace
-                setup, people, sprints, the board, plus your own plans and tasks.
+                setup, people, sprints, the board, your own plans and tasks, and reviews of
+                teammates&apos; work.
               </li>
               <li>
-                <span className="font-medium text-ink">Supervisor:</span> reviews weekly plans
-                and decides approval requests.
+                <span className="font-medium text-ink">Supervisor:</span> reviews plans and
+                decides approval requests alongside the lead developer.
               </li>
               <li>
                 <span className="font-medium text-ink">Developers:</span> plan the week, own

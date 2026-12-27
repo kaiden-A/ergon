@@ -24,6 +24,7 @@ import {
 } from "@/components/common/Meta";
 import { CommitmentDialog } from "@/components/planning/CommitmentDialog";
 import { WeeklyReviewDialog } from "@/components/planning/WeeklyReviewDialog";
+import { NewApprovalDialog } from "@/components/approvals/NewApprovalDialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Textarea, inputClass } from "@/components/ui/input";
@@ -88,6 +89,7 @@ export function PlanningView() {
     fallbackWeek;
 
   const [view, setView] = useState<PlanningViewMode>("weekly");
+  const [approvalOpen, setApprovalOpen] = useState(false);
   const [dialog, setDialog] = useState<{
     open: boolean;
     commitmentId: string | null;
@@ -273,6 +275,7 @@ export function PlanningView() {
             canSubmit={canSubmit}
             supervisorName={supervisor?.name.split(" ")[0] ?? "your supervisor"}
             onSubmit={handleSubmit}
+            onRequestChange={() => setApprovalOpen(true)}
           />
 
           <div className="mt-4 grid gap-4 xl:grid-cols-12">
@@ -420,6 +423,7 @@ export function PlanningView() {
                 editable={editable}
                 pendingReflection={pendingReflection}
                 onOpenReview={reviewable ? () => updateParams({ review: "1" }) : undefined}
+                onRequestChange={() => setApprovalOpen(true)}
               />
             </aside>
           </div>
@@ -443,6 +447,8 @@ export function PlanningView() {
           if (!open) updateParams({ review: null });
         }}
       />
+
+      <NewApprovalDialog open={approvalOpen} onOpenChange={setApprovalOpen} />
     </>
   );
 }
@@ -461,6 +467,7 @@ function PlanStatusBanner({
   canSubmit,
   supervisorName,
   onSubmit,
+  onRequestChange,
 }: {
   bundle: {
     plan?: WeeklyPlan;
@@ -471,6 +478,7 @@ function PlanStatusBanner({
   canSubmit: boolean;
   supervisorName: string;
   onSubmit: () => void;
+  onRequestChange: () => void;
 }) {
   const state = useAppStore();
   const { plan, status, commitments } = bundle;
@@ -538,12 +546,9 @@ function PlanStatusBanner({
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {isApproved ? (
             <>
-              <Link
-                href="/approvals?tab=requests&new=1"
-                className={buttonVariants({ variant: "ghost", size: "sm" })}
-              >
+              <Button variant="ghost" size="sm" onClick={onRequestChange}>
                 Request change
-              </Link>
+              </Button>
             </>
           ) : isSubmitted ? (
             <PlanStatusPill status={status} />
@@ -649,6 +654,7 @@ function PlanReadiness({
   editable,
   pendingReflection,
   onOpenReview,
+  onRequestChange,
 }: {
   bundle: {
     plan?: WeeklyPlan;
@@ -658,6 +664,7 @@ function PlanReadiness({
   editable: boolean;
   pendingReflection?: ReturnType<typeof getReviewablePlan>;
   onOpenReview?: () => void;
+  onRequestChange: () => void;
 }) {
   const { commitments, status } = bundle;
   const hasCommitment = commitments.length > 0;
@@ -703,12 +710,9 @@ function PlanReadiness({
             Open board
           </Link>
           {approved ? (
-            <Link
-              href="/approvals?tab=requests&new=1"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
-            >
+            <Button variant="ghost" size="sm" onClick={onRequestChange}>
               Request change
-            </Link>
+            </Button>
           ) : null}
         </div>
         {reflectionRow ? <div className="mt-4">{reflectionRow}</div> : null}

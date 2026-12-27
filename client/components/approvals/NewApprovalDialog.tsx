@@ -162,9 +162,9 @@ function ApprovalRequestForm({
         ? "Revised request sent. Your supervisor has been notified."
         : "Request sent. Your supervisor has been notified.",
     );
-    if (result.id) {
+    if (result.id && onCreated) {
       // The parent uses this to select the new request and clear the "new" URL flag.
-      onCreated?.(result.id);
+      onCreated(result.id);
     } else {
       onClose();
     }

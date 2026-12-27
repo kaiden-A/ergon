@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -18,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { NewApprovalDialog } from "@/components/approvals/NewApprovalDialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,6 +28,7 @@ import {
 import { Field, Input, Select, Textarea, inputClass } from "@/components/ui/input";
 import { SelfStartedBadge } from "@/components/common/Meta";
 import {
+  canMoveTask,
   getCurrentUser,
   getOpenBlockersForTask,
   getSprintWeeks,
@@ -79,7 +80,6 @@ function TaskDetailBody({
   onClose: () => void;
 }) {
   const state = useAppStore();
-  const router = useRouter();
   const actor = getCurrentUser(state);
   const sprint = state.sprints.find((item) => item.id === task.sprintId);
   const canEdit =
@@ -91,6 +91,7 @@ function TaskDetailBody({
         ? "Your role has view-only access to sprint tasks."
         : null;
 
+  const canMove = canEdit && canMoveTask(task, actor);
   const openBlocker = getOpenBlockersForTask(state, task.id)[0];
   const resolvedBlockers = state.blockers.filter(
     (blocker) => blocker.taskId === task.id && blocker.status === "resolved",
@@ -118,6 +119,7 @@ function TaskDetailBody({
 
   // Main details
   const [editing, setEditing] = useState(false);
+  const [approvalOpen, setApprovalOpen] = useState(false);
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description);
   const [priority, setPriority] = useState<Priority>(task.priority);
@@ -283,6 +285,7 @@ function TaskDetailBody({
   const doneSubtasks = task.subtasks.filter((item) => item.done).length;
 
   return (
+    <>
     <div>
       <div className="border-b border-line px-5 pb-5 pt-5 sm:px-6">
         <div className="flex flex-wrap items-center gap-2 pr-10">
@@ -460,7 +463,7 @@ function TaskDetailBody({
           <label htmlFor="task-status-select" className="eyebrow">
             Column
           </label>
-          {canEdit ? (
+          {canMove ? (
             <span className="relative inline-block">
               <select
                 id="task-status-select"
@@ -506,9 +509,16 @@ function TaskDetailBody({
               {TASK_STATUS_META[task.status].label}
             </span>
           )}
-          {canEdit && task.status !== "done" ? (
+          {canMove && task.status !== "done" ? (
             <span className="ml-auto font-mono text-[10px] text-faint">
               Moving to Done awards XP once.
+            </span>
+          ) : null}
+          {canEdit && !canMove ? (
+            <span className="text-[11px] leading-relaxed text-faint">
+              {task.assigneeId
+                ? `Only ${getUserName(state, task.assigneeId)} can move this task.`
+                : "Only a lead developer can move an unassigned task."}
             </span>
           ) : null}
         </div>
@@ -1003,10 +1013,7 @@ function TaskDetailBody({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                onClose();
-                router.push(`/approvals?tab=requests&new=1&task=${task.id}`);
-              }}
+              onClick={() => setApprovalOpen(true)}
             >
               <CornerDownRight aria-hidden="true" />
               Raise approval request
@@ -1020,6 +1027,13 @@ function TaskDetailBody({
         </div>
       </div>
     </div>
+    <NewApprovalDialog
+      open={approvalOpen}
+      onOpenChange={setApprovalOpen}
+      prefillTaskId={task.id}
+      onCreated={() => setApprovalOpen(false)}
+    />
+    </>
   );
 }
 
