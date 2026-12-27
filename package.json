@@ -12,6 +12,7 @@
     "qa:tour": "npm --prefix client run qa:tour",
     "qa:flow": "npm --prefix client run qa:flow",
     "qa:teams": "npm --prefix client run qa:teams",
+    "qa:timeline": "npm --prefix client run qa:timeline",
     "qa:theme": "npm --prefix client run qa:theme",
     "qa:autofill": "npm --prefix client run qa:autofill"
   }

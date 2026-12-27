@@ -23,6 +23,14 @@ await context.addInitScript(() => {
       "ergon-mock-v4",
       JSON.stringify({ state: { team: { id: "team_old_2", name: "Old Team 2" } }, version: 1 }),
     );
+    window.localStorage.setItem(
+      "ergon-mock-v5",
+      JSON.stringify({ state: { teams: [{ id: "team_old_3", name: "Old Team 3" }] }, version: 1 }),
+    );
+    window.localStorage.setItem(
+      "ergon-mock-v6",
+      JSON.stringify({ state: { teams: [{ id: "team_old_4", name: "Old Team 4" }] }, version: 1 }),
+    );
   } catch {}
 });
 const page = await context.newPage();
@@ -85,18 +93,32 @@ ok(
     main.includes("Create your team"),
   "Fresh app opens with no team and a create-team first step",
 );
-ok((await page.getByRole("button", { name: "Switch persona" }).innerText()).includes("Project Manager"), "Project Manager is the only bootstrap persona");
+ok((await page.getByRole("button", { name: "Switch persona" }).innerText()).includes("Lead Developer"), "Lead Developer is the only bootstrap persona");
 const legacy = await page.evaluate(() => ({
   v2: window.localStorage.getItem("ergon-mock-v2"),
   v3: window.localStorage.getItem("ergon-mock-v3"),
   v4: window.localStorage.getItem("ergon-mock-v4"),
+  v5: window.localStorage.getItem("ergon-mock-v5"),
+  v6: window.localStorage.getItem("ergon-mock-v6"),
 }));
-ok(legacy.v2 === null && legacy.v3 === null && legacy.v4 === null, "Earlier workspace keys are removed so onboarding starts clean");
-const pmNav = (await page.locator('nav[aria-label="Primary navigation"] a').allInnerTexts()).join(" ");
-ok(pmNav.includes("Board") && pmNav.includes("Insights") && !pmNav.includes("Approvals"), "Project manager navigation excludes approvals");
-await shot("empty-01-pm-overview");
+ok(
+  legacy.v2 === null &&
+    legacy.v3 === null &&
+    legacy.v4 === null &&
+    legacy.v5 === null &&
+    legacy.v6 === null,
+  "Earlier workspace keys are removed so onboarding starts clean",
+);
+const leadNav = (await page.locator('nav[aria-label="Primary navigation"] a').allInnerTexts()).join(" ");
+ok(
+  ["Workspace", "Board", "Timeline", "Approvals", "Insights"].every((label) =>
+    leadNav.includes(label),
+  ),
+  "Lead developer navigation combines developer work with timeline, setup and insights",
+);
+await shot("empty-01-lead-overview");
 
-// 2. Project manager creates the team before anyone can be invited
+// 2. Lead developer creates the team before anyone can be invited
 await goto("/settings?tab=team");
 main = await page.locator("main").innerText();
 ok(main.includes("Create your team.") && !main.includes("Invite member"), "Team creation comes before invitations");
@@ -111,9 +133,9 @@ ok(main.includes("Invite member") && main.includes("IIUMSU Digital Team"), "Crea
 await invite({ name: "Ziqry Hakim", email: "ziqry@example.com", title: "Team Advisor", role: "supervisor" });
 await invite({ name: "Aisyah Rahman", email: "aisyah@example.com", title: "Frontend Developer", role: "developer" });
 main = await page.locator("main").innerText();
-ok(main.includes("Ziqry Hakim") && main.includes("Aisyah Rahman"), "Project manager can invite a supervisor and a developer");
+ok(main.includes("Ziqry Hakim") && main.includes("Aisyah Rahman"), "Lead developer can invite a supervisor and a developer");
 
-// 3. Project manager overview updates its checklist
+// 3. Lead developer overview updates its checklist
 await goto("/");
 main = await page.locator("main").innerText();
 ok(
@@ -122,9 +144,9 @@ ok(
     !main.includes("Invite a developer first"),
   "Setup checklist advances from team creation to invitations and the first sprint",
 );
-await shot("empty-03-pm-ready");
+await shot("empty-03-lead-ready");
 
-// 4. Project manager creates the first sprint (also checks the compact dialog layout)
+// 4. Lead developer creates the first sprint (also checks the compact dialog layout)
 await page.getByRole("link", { name: "Create first sprint" }).click();
 await page.setViewportSize({ width: 1280, height: 620 });
 let dialog = page.getByRole("dialog");
@@ -159,9 +181,26 @@ ok(
   "Sprint dialog returns to the top on the next step",
 );
 ok((await dialog.innerText()).includes("Assign a domain of accountability"), "Sprint wizard moves to responsibilities");
-await dialog.getByLabel("Responsibility").fill("Frontend development");
-await dialog.getByLabel("Summary").fill("Own the first feature from UI to staging.");
-await dialog.getByLabel("What good looks like").fill("A reviewed, working feature.");
+const responsibilityFields = dialog.getByLabel("Responsibility");
+const responsibilityCount = await responsibilityFields.count();
+ok(responsibilityCount === 2, "Sprint wizard includes the lead developer alongside the developer");
+for (let index = 0; index < responsibilityCount; index += 1) {
+  await responsibilityFields
+    .nth(index)
+    .fill(index === 0 ? "Feature delivery" : "Frontend development");
+  await dialog
+    .getByLabel("Summary")
+    .nth(index)
+    .fill(
+      index === 0
+        ? "Keep delivery moving and ship a first slice."
+        : "Own the first feature from UI to staging.",
+    );
+  await dialog
+    .getByLabel("What good looks like")
+    .nth(index)
+    .fill(index === 0 ? "A clear board and a reviewed release." : "A reviewed, working feature.");
+}
 await dialog.getByRole("button", { name: "Continue" }).click();
 ok((await dialog.innerText()).includes("Sprint 01 — First Release"), "Review step summarises the first sprint");
 await page.screenshot({ path: path.join(outDir, "empty-04-sprint-wizard-compact.png") });
@@ -175,7 +214,7 @@ ok(sprintOptions.some((label) => label.includes("S01") && label.includes("active
 ok(/open space/i.test(main), "First board opens with empty lanes");
 await shot("empty-05-first-board-empty");
 
-// 5. Project manager adds the first task
+// 5. Lead developer adds the first task
 await page.getByRole("button", { name: "Add task" }).first().click();
 dialog = page.getByRole("dialog");
 await dialog.getByLabel("Title").fill("Build the first feature");
@@ -238,26 +277,42 @@ ok((await page.getByRole("button", { name: "New sprint" }).count()) === 0, "Supe
 ok((await page.getByRole("button", { name: "Add task" }).count()) === 0, "Supervisor has no Add task action");
 await goto("/settings?tab=team");
 main = await page.locator("main").innerText();
-ok(main.includes("That setting belongs to the project manager."), "Supervisor cannot manage team settings");
+ok(main.includes("That setting belongs to a lead developer."), "Supervisor cannot manage team settings");
 
-// 10. Project manager can run setup and the board, but does not approve plans
-await switchPersona("Project Manager");
+// 10. Lead developer also works as a developer, but never approves plans
+await switchPersona("Lead Developer");
 await goto("/settings?tab=team");
-ok((await page.locator("main").innerText()).includes("Invite member"), "Project manager still owns team setup");
+ok((await page.locator("main").innerText()).includes("Invite member"), "Lead developer still owns team setup");
 await goto("/");
 main = await page.locator("main").innerText();
-ok(main.includes("With your supervisor") && main.includes("Queue clear"), "Approved work leaves the supervisor queue and returns to the PM overview");
-const pmReviewButtonCount = await page.getByRole("button", { name: /Approve plan|Approve|Request changes/ }).count();
-ok(pmReviewButtonCount === 0, "Project manager overview has no approval controls");
-await shot("empty-09-pm-delivery");
+ok(main.includes("With your supervisor") && main.includes("Queue clear"), "Approved work leaves the supervisor queue and returns to the lead overview");
+const leadReviewButtonCount = await page.getByRole("button", { name: /Approve plan|Approve|Request changes/ }).count();
+ok(leadReviewButtonCount === 0, "Lead developer overview has no approval controls");
+await shot("empty-09-lead-delivery");
 await goto("/approvals");
 main = await page.locator("main").innerText();
-ok(main.includes("This page isn't part of your role."), "Project manager cannot open the approvals area");
 ok(
-  !(await page.locator('nav[aria-label="Primary navigation"] a').allInnerTexts()).join(" ").includes("Approvals"),
-  "Approvals stays out of the project-manager navigation",
+  !main.includes("This page isn't part of your role.") &&
+    main.includes("Approvals") &&
+    main.includes("Approval requests"),
+  "Lead developer can open Approvals for their own plans and requests",
 );
-await shot("empty-10-pm-role-gate");
+const approvalsReviewButtons = await page.getByRole("button", { name: /Approve plan|Request changes/ }).count();
+ok(approvalsReviewButtons === 0, "Lead developer gets no plan review controls");
+await shot("empty-10-lead-approvals");
+await goto("/planning");
+main = await page.locator("main").innerText();
+ok(
+  !main.includes("This page isn't part of your role.") &&
+    main.includes("A few clear outcomes for the week."),
+  "Lead developer can open Planning and own a weekly plan",
+);
+await goto("/my-tasks");
+main = await page.locator("main").innerText();
+ok(
+  !main.includes("This page isn't part of your role.") && main.includes("My tasks"),
+  "Lead developer can open My tasks for their own work",
+);
 
 // 11. Reset workspace clears everything again
 await page.getByRole("button", { name: "Switch persona" }).click();
@@ -266,7 +321,7 @@ await page.waitForTimeout(700);
 main = await page.locator("main").innerText();
 ok(main.includes("Your workspace is empty"), "Reset workspace returns to an empty workspace");
 const afterReset = await page.evaluate(() => {
-  const raw = window.localStorage.getItem("ergon-mock-v5");
+  const raw = window.localStorage.getItem("ergon-mock-v7");
   if (!raw) return null;
   const parsed = JSON.parse(raw);
   return {
@@ -280,7 +335,7 @@ const afterReset = await page.evaluate(() => {
 ok(
   afterReset === null ||
     (afterReset.users?.length === 1 &&
-      afterReset.users[0] === "Project Manager:pm" &&
+      afterReset.users[0] === "Lead Developer:lead" &&
       afterReset.teams === 0 &&
       afterReset.activeTeamId === null &&
       afterReset.teamMembers === 0),

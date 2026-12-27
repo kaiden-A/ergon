@@ -107,9 +107,9 @@ ok(
 );
 await shot("autofill-03-sprint-step-1");
 await dialog.getByRole("button", { name: "Continue" }).click();
-ok((await dialog.getByLabel("Responsibility").inputValue()).length > 2, "Fill for me writes each developer's responsibility");
-ok((await dialog.getByLabel("Summary").inputValue()).length > 10, "Fill for me writes the responsibility summary");
-ok((await dialog.getByLabel("What good looks like").inputValue()).length > 10, "Fill for me writes the expectations");
+ok((await dialog.getByLabel("Responsibility").first().inputValue()).length > 2, "Fill for me writes each developer's responsibility");
+ok((await dialog.getByLabel("Summary").first().inputValue()).length > 10, "Fill for me writes the responsibility summary");
+ok((await dialog.getByLabel("What good looks like").first().inputValue()).length > 10, "Fill for me writes the expectations");
 await shot("autofill-04-sprint-step-2");
 await dialog.getByRole("button", { name: "Continue" }).click();
 ok((await dialog.innerText()).includes(sprintName), "Drafted sprint reaches the review step");
@@ -139,14 +139,14 @@ ok((await dialog.innerText()).includes(taskTitle), "Drafted task opens in the ta
 await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
 await dialog.waitFor({ state: "detached" });
 
-// 4. Weekly commitment draft
+// 4. Weekly commitment draft (developer team member)
 const developerName = await page.evaluate(() => {
-  const raw = window.localStorage.getItem("ergon-mock-v5");
+  const raw = window.localStorage.getItem("ergon-mock-v7");
   const state = raw ? JSON.parse(raw).state : null;
   return state?.users?.find((user) => user.role === "developer")?.name ?? "";
 });
 const supervisorName = await page.evaluate(() => {
-  const raw = window.localStorage.getItem("ergon-mock-v5");
+  const raw = window.localStorage.getItem("ergon-mock-v7");
   const state = raw ? JSON.parse(raw).state : null;
   return state?.users?.find((user) => user.role === "supervisor")?.name ?? "";
 });
@@ -189,7 +189,7 @@ await page.waitForTimeout(650);
 ok((await page.locator("main").innerText()).includes(approvalTitle), "Drafted approval request is sent and selected");
 
 // 6. Retrospective draft
-await switchPersona("Project Manager");
+await switchPersona("Lead Developer");
 await goto("/insights");
 await page.getByRole("button", { name: "Start retrospective" }).click();
 dialog = page.getByRole("dialog");
@@ -211,11 +211,11 @@ ok(
 // 7. Weekly reflection draft after the plan week ends
 await switchPersona(developerName);
 await page.evaluate(() => {
-  const raw = window.localStorage.getItem("ergon-mock-v5");
+  const raw = window.localStorage.getItem("ergon-mock-v7");
   if (!raw) return;
   const parsed = JSON.parse(raw);
   parsed.state.demoNow = "2027-01-11T09:00:00";
-  window.localStorage.setItem("ergon-mock-v5", JSON.stringify(parsed));
+  window.localStorage.setItem("ergon-mock-v7", JSON.stringify(parsed));
 });
 await goto("/planning?review=1");
 dialog = page.getByRole("dialog");

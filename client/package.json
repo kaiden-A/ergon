@@ -11,6 +11,7 @@
     "qa:tour": "node scripts/qa-tour.mjs",
     "qa:flow": "node scripts/qa-flow.mjs",
     "qa:teams": "node scripts/qa-teams.mjs",
+    "qa:timeline": "node scripts/qa-timeline.mjs",
     "qa:theme": "node scripts/qa-theme.mjs",
     "qa:autofill": "node scripts/qa-autofill.mjs"
   },

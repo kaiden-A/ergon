@@ -13,7 +13,8 @@ export type Permission =
   | "manage_settings"
   | "manage_people"
   | "manage_gamification"
-  | "start_retrospective";
+  | "start_retrospective"
+  | "manage_timeline";
 
 /** Lead developers are developers too: they plan, build, and raise requests. */
 export function isDeveloperRole(role: Role): boolean {
@@ -24,7 +25,6 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   developer: [
     "view_workspace",
     "view_planning",
-    "view_approvals",
     "edit_tasks",
     "create_approval_requests",
   ],
@@ -33,6 +33,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "view_insights",
     "review_plans",
     "decide_approvals",
+    "manage_timeline",
   ],
   lead: [
     "view_workspace",
@@ -40,12 +41,15 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "view_approvals",
     "view_insights",
     "edit_tasks",
+    "review_plans",
+    "decide_approvals",
     "create_approval_requests",
     "manage_sprints",
     "start_retrospective",
     "manage_settings",
     "manage_people",
     "manage_gamification",
+    "manage_timeline",
   ],
 };
 
@@ -79,8 +83,8 @@ export const PERMISSION_MATRIX: {
   },
   {
     label: "Review plans and decide approvals",
-    description: "Approve, reject, or request changes on plans and approval requests.",
-    roles: { lead: false, supervisor: true, developer: false },
+    description: "Approve, reject, or request changes on plans and approval requests. Never your own.",
+    roles: { lead: true, supervisor: true, developer: false },
   },
   {
     label: "Raise approval requests",
@@ -90,6 +94,11 @@ export const PERMISSION_MATRIX: {
   {
     label: "View team insights",
     description: "See participation, blockers, objectives, and retrospectives.",
+    roles: { lead: true, supervisor: true, developer: false },
+  },
+  {
+    label: "Shape the team timeline",
+    description: "Set six-month phases, highlight the current focus, and send phase email reminders.",
     roles: { lead: true, supervisor: true, developer: false },
   },
   {

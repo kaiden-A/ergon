@@ -15,6 +15,8 @@ import type {
   Team,
   Task,
   TeamAchievement,
+  TimelineEmail,
+  TimelinePhase,
   User,
   WeeklyPlan,
   WeeklyReview,
@@ -855,6 +857,41 @@ export function getPendingApprovalCount(state: AppData, userId?: string): number
 
 export function getApprovalById(state: AppData, id: string) {
   return state.approvals.find((approval) => approval.id === id);
+}
+
+export type TimelinePhaseStatus = "past" | "current" | "upcoming";
+
+export function getTimelinePhases(
+  state: AppData,
+  teamId = state.activeTeamId ?? state.teams[0]?.id ?? null,
+): TimelinePhase[] {
+  if (!teamId) return [];
+  return state.timelinePhases
+    .filter((phase) => phase.teamId === teamId)
+    .sort(
+      (a, b) =>
+        a.startDate.localeCompare(b.startDate) ||
+        a.createdAt.localeCompare(b.createdAt),
+    );
+}
+
+export function getTimelinePhaseStatus(
+  phase: TimelinePhase,
+  today: string,
+): TimelinePhaseStatus {
+  if (phase.endDate < today) return "past";
+  if (phase.startDate <= today && phase.endDate >= today) return "current";
+  return "upcoming";
+}
+
+export function getTimelineEmails(
+  state: AppData,
+  teamId = state.activeTeamId ?? state.teams[0]?.id ?? null,
+): TimelineEmail[] {
+  if (!teamId) return [];
+  return state.timelineEmails
+    .filter((email) => email.teamId === teamId)
+    .sort((a, b) => b.sentAt.localeCompare(a.sentAt));
 }
 
 export function getRetrospectives(state: AppData, sprintId?: string) {

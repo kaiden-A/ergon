@@ -6,6 +6,7 @@ import {
   addMinutesISO,
   dateOnly,
   dayDiff,
+  fmtDate,
 } from "@/lib/format";
 import { getActiveSprint, getSprintWeeks } from "@/lib/domain";
 import type { SprintWeek } from "@/lib/domain";
@@ -28,6 +29,7 @@ import type {
   Task,
   TaskStatus,
   TaskUpdateKind,
+  TimelinePhase,
   User,
   XpAward,
   XpRuleId,
@@ -142,6 +144,17 @@ export interface StartRetroInput {
   experiments: { title: string; ownerId: string }[];
 }
 
+export interface TimelinePhaseInput {
+  title: string;
+  description: string;
+  startDate: string;
+  endDate: string;
+  highlighted: boolean;
+  notifyOnStart: boolean;
+}
+
+export type TimelinePhasePatch = Partial<TimelinePhaseInput>;
+
 export interface ActionResultWithId extends ActionResult {
   id?: string;
   key?: string;
@@ -210,6 +223,10 @@ export interface AppStore extends AppData {
 
   createSprint: (input: CreateSprintInput) => ActionResultWithId;
   startRetrospective: (input: StartRetroInput) => ActionResultWithId;
+  createTimelinePhase: (input: TimelinePhaseInput) => ActionResultWithId;
+  updateTimelinePhase: (phaseId: string, patch: TimelinePhasePatch) => ActionResult;
+  deleteTimelinePhase: (phaseId: string) => ActionResult;
+  sendTimelinePhaseEmail: (phaseId: string) => ActionResult;
 
   updateProfile: (patch: { name: string; title: string }) => ActionResult;
   updateNotificationPrefs: (patch: {
@@ -378,6 +395,54 @@ function accessibleTeamIdsFor(draft: StoreDraft, userId: string): string[] {
       ),
     )
     .map((team) => team.id);
+}
+
+function deliverTimelinePhaseEmail(
+  draft: StoreDraft,
+  phase: TimelinePhase,
+  actor: User,
+  at: string,
+): number {
+  const team = draft.teams.find((item) => item.id === phase.teamId);
+  const recipientIds = [
+    ...new Set(
+      draft.teamMembers
+        .filter((member) => member.teamId === phase.teamId)
+        .map((member) => member.userId),
+    ),
+  ];
+  const dateLabel = `${fmtDate(phase.startDate, "d MMM")} – ${fmtDate(phase.endDate, "d MMM yyyy")}`;
+  const subject = `${phase.title} · ${team?.name ?? "Team"} timeline`;
+  const body = `${phase.title} runs ${dateLabel}. ${phase.description || "Open the timeline to see where the team is now."}`;
+  draft.timelineEmails.unshift({
+    id: newId("tmail"),
+    teamId: phase.teamId,
+    phaseId: phase.id,
+    phaseTitle: phase.title,
+    subject,
+    body,
+    sentAt: at,
+    sentBy: actor.id,
+    recipientIds,
+  });
+  for (const userId of recipientIds) {
+    addNotification(draft, {
+      userId,
+      kind: "system",
+      title: `Timeline update · ${phase.title}`,
+      body: `${dateLabel}. ${phase.description || "Open the timeline to see where the team is now."}`,
+      href: "/timeline",
+      at,
+    });
+  }
+  addActivity(draft, {
+    actorId: actor.id,
+    kind: "people",
+    text: `shared the ${phase.title} phase with the team`,
+    href: "/timeline",
+    at,
+  });
+  return recipientIds.length;
 }
 
 function getOrCreateStreak(draft: StoreDraft, userId: string, teamId = draft.activeTeamId ?? "") {
@@ -2247,6 +2312,213 @@ export const useAppStore = create<AppStore>()(
       },
 
       // ---------------------------------------------------------------------
+      // Timeline
+      // ---------------------------------------------------------------------
+
+      createTimelinePhase: (input) => {
+        let result: ActionResultWithId = { ok: false };
+        set(
+          produce((draft: StoreDraft) => {
+            const actor = currentUser(draft);
+            if (!can(actor.role, "manage_timeline")) {
+              result = {
+                ok: false,
+                message: "Only a lead developer or supervisor can shape the timeline.",
+              };
+              return;
+            }
+            const team = draft.teams.find((item) => item.id === draft.activeTeamId);
+            if (!team) {
+              result = { ok: false, message: "Create or select a team before adding a timeline phase." };
+              return;
+            }
+            const title = input.title.trim();
+            const description = input.description.trim();
+            if (title.length < 3) {
+              result = { ok: false, message: "Give this phase a descriptive title." };
+              return;
+            }
+            if (!input.startDate || !input.endDate || input.endDate < input.startDate) {
+              result = { ok: false, message: "Choose a valid start and end date." };
+              return;
+            }
+            const at = tick(draft);
+            const id = newId("phase");
+            const highlighted = Boolean(input.highlighted);
+            if (highlighted) {
+              for (const item of draft.timelinePhases) {
+                if (item.teamId === team.id) item.highlighted = false;
+              }
+            }
+            const phase: TimelinePhase = {
+              id,
+              teamId: team.id,
+              title,
+              description,
+              startDate: input.startDate,
+              endDate: input.endDate,
+              highlighted,
+              notifyOnStart: input.notifyOnStart,
+              createdAt: at,
+              updatedAt: at,
+            };
+            draft.timelinePhases.push(phase);
+            const today = dateOnly(at);
+            let emailed = 0;
+            if (
+              phase.notifyOnStart &&
+              phase.startDate <= today &&
+              phase.endDate >= today
+            ) {
+              emailed = deliverTimelinePhaseEmail(draft, phase, actor, at);
+            }
+            result = {
+              ok: true,
+              id,
+              message:
+                emailed > 0
+                  ? `Phase “${title}” added. Phase email sent to ${emailed} teammate${emailed === 1 ? "" : "s"}.`
+                  : `Phase “${title}” added to the ${team.name} timeline.`,
+            };
+          }),
+        );
+        return result;
+      },
+
+      updateTimelinePhase: (phaseId, patch) => {
+        let result: ActionResult = { ok: false };
+        set(
+          produce((draft: StoreDraft) => {
+            const actor = currentUser(draft);
+            if (!can(actor.role, "manage_timeline")) {
+              result = {
+                ok: false,
+                message: "Only a lead developer or supervisor can shape the timeline.",
+              };
+              return;
+            }
+            const phase = draft.timelinePhases.find(
+              (item) => item.id === phaseId && item.teamId === draft.activeTeamId,
+            );
+            if (!phase) {
+              result = { ok: false, message: "That phase is not part of the active team." };
+              return;
+            }
+            const title = patch.title !== undefined ? patch.title.trim() : phase.title;
+            const description =
+              patch.description !== undefined ? patch.description.trim() : phase.description;
+            const startDate = patch.startDate ?? phase.startDate;
+            const endDate = patch.endDate ?? phase.endDate;
+            if (title.length < 3) {
+              result = { ok: false, message: "Give this phase a descriptive title." };
+              return;
+            }
+            if (!startDate || !endDate || endDate < startDate) {
+              result = { ok: false, message: "Choose a valid start and end date." };
+              return;
+            }
+            const at = tick(draft);
+            phase.title = title;
+            phase.description = description;
+            phase.startDate = startDate;
+            phase.endDate = endDate;
+            phase.updatedAt = at;
+            if (patch.highlighted !== undefined) {
+              if (patch.highlighted) {
+                for (const item of draft.timelinePhases) {
+                  if (item.teamId === phase.teamId) item.highlighted = false;
+                }
+              }
+              phase.highlighted = patch.highlighted;
+            }
+            if (patch.notifyOnStart !== undefined) {
+              phase.notifyOnStart = patch.notifyOnStart;
+            }
+            const today = dateOnly(at);
+            let emailed = 0;
+            if (
+              phase.notifyOnStart &&
+              phase.startDate <= today &&
+              phase.endDate >= today &&
+              !draft.timelineEmails.some((email) => email.phaseId === phase.id)
+            ) {
+              emailed = deliverTimelinePhaseEmail(draft, phase, actor, at);
+            }
+            result = {
+              ok: true,
+              message:
+                emailed > 0
+                  ? `Phase updated. Phase email sent to ${emailed} teammate${emailed === 1 ? "" : "s"}.`
+                  : "Phase updated.",
+            };
+          }),
+        );
+        return result;
+      },
+
+      deleteTimelinePhase: (phaseId) => {
+        let result: ActionResult = { ok: false };
+        set(
+          produce((draft: StoreDraft) => {
+            const actor = currentUser(draft);
+            if (!can(actor.role, "manage_timeline")) {
+              result = {
+                ok: false,
+                message: "Only a lead developer or supervisor can shape the timeline.",
+              };
+              return;
+            }
+            const index = draft.timelinePhases.findIndex(
+              (item) => item.id === phaseId && item.teamId === draft.activeTeamId,
+            );
+            if (index < 0) {
+              result = { ok: false, message: "That phase is not part of the active team." };
+              return;
+            }
+            const [removed] = draft.timelinePhases.splice(index, 1);
+            draft.timelineEmails = draft.timelineEmails.filter(
+              (email) => email.phaseId !== removed.id,
+            );
+            result = { ok: true, message: `Phase “${removed.title}” removed.` };
+          }),
+        );
+        return result;
+      },
+
+      sendTimelinePhaseEmail: (phaseId) => {
+        let result: ActionResult = { ok: false };
+        set(
+          produce((draft: StoreDraft) => {
+            const actor = currentUser(draft);
+            if (!can(actor.role, "manage_timeline")) {
+              result = {
+                ok: false,
+                message: "Only a lead developer or supervisor can email the team about a phase.",
+              };
+              return;
+            }
+            const phase = draft.timelinePhases.find(
+              (item) => item.id === phaseId && item.teamId === draft.activeTeamId,
+            );
+            if (!phase) {
+              result = { ok: false, message: "That phase is not part of the active team." };
+              return;
+            }
+            const at = tick(draft);
+            const count = deliverTimelinePhaseEmail(draft, phase, actor, at);
+            result = {
+              ok: true,
+              message:
+                count > 0
+                  ? `Phase email logged for ${count} teammate${count === 1 ? "" : "s"}. In-app reminders were sent; no real email leaves this prototype.`
+                  : "No teammates to notify yet.",
+            };
+          }),
+        );
+        return result;
+      },
+
+      // ---------------------------------------------------------------------
       // Settings and people
       // ---------------------------------------------------------------------
 
@@ -2602,7 +2874,7 @@ export const useAppStore = create<AppStore>()(
       },
     }),
     {
-      name: "ergon-mock-v5",
+      name: "ergon-mock-v7",
       version: 1,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,

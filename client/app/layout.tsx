@@ -14,7 +14,7 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const themeScript = `(function(){try{var legacy=["ergon-mock-v1","ergon-mock-v2","ergon-mock-v3","ergon-mock-v4","ergon-theme"];for(var i=0;i<legacy.length;i++){window.localStorage.removeItem(legacy[i]);}var stored=window.localStorage.getItem("ergon-theme-v2");var theme=stored==="light"?"light":"dark";document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;}catch(e){document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";}})();`;
+const themeScript = `(function(){try{var legacy=["ergon-mock-v1","ergon-mock-v2","ergon-mock-v3","ergon-mock-v4","ergon-mock-v5","ergon-mock-v6","ergon-theme"];for(var i=0;i<legacy.length;i++){window.localStorage.removeItem(legacy[i]);}var stored=window.localStorage.getItem("ergon-theme-v2");var theme=stored==="light"?"light":"dark";document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;}catch(e){document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";}})();`;
 
 export const metadata: Metadata = {
   title: "ERGON — Own the journey. Deliver together.",

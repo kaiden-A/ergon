@@ -5,6 +5,7 @@ import {
   ChartNoAxesColumn,
   ClipboardCheck,
   LayoutDashboard,
+  Milestone,
   PanelsTopLeft,
   Settings,
   SquareKanban,
@@ -22,6 +23,8 @@ export interface NavItem {
   group: "work" | "team" | "footer";
   permission?: Permission;
   description: string;
+  /** Routable but not shown in navigation (for example weekly Planning, opened from Overview). */
+  hidden?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -59,6 +62,14 @@ export const NAV_ITEMS: NavItem[] = [
     description: "Sprint work in motion",
   },
   {
+    href: "/timeline",
+    label: "Timeline",
+    shortLabel: "Timeline",
+    icon: Milestone,
+    group: "work",
+    description: "Six-month roadmap and where we are now",
+  },
+  {
     href: "/planning",
     label: "Planning",
     shortLabel: "Planning",
@@ -66,6 +77,7 @@ export const NAV_ITEMS: NavItem[] = [
     group: "work",
     permission: "view_planning",
     description: "Weekly commitments and reflection",
+    hidden: true,
   },
   {
     href: "/approvals",
@@ -105,6 +117,7 @@ export const NAV_ITEMS: NavItem[] = [
 
 export function navForRole(role: Role): NavItem[] {
   return NAV_ITEMS.filter((item) => {
+    if (item.hidden) return false;
     if (item.href === "/settings") return true;
     if (!item.permission) return true;
     return can(role, item.permission);
@@ -133,8 +146,8 @@ export function mobileNavForRole(role: Role): NavItem[] {
   const items = navForRole(role);
   const preferred =
     role === "developer" || role === "lead"
-      ? ["/", "/workspace", "/board", "/planning", "/approvals"]
-      : ["/", "/workspace", "/board", "/approvals", "/insights"];
+      ? ["/", "/workspace", "/board", "/timeline", "/approvals"]
+      : ["/", "/workspace", "/timeline", "/approvals", "/insights"];
   return preferred
     .map((href) => items.find((item) => item.href === href))
     .filter((item): item is NavItem => Boolean(item));

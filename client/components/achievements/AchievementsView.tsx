@@ -284,7 +284,7 @@ function MiniStat({ value, label }: { value: string; label: string }) {
 }
 
 // ---------------------------------------------------------------------------
-// Supervisor / project manager
+// Supervisor
 // ---------------------------------------------------------------------------
 
 function TeamRecognition() {

@@ -672,16 +672,26 @@ function LeadOverview() {
         title="Delivery overview"
         description={
           sprint
-            ? `${sprint.code} is in motion. Keep the board clear, unblock the team, and leave plan approvals to your supervisor.`
+            ? `${sprint.code} is in motion. Keep the board clear, do your own work, and leave plan approvals to your supervisor.`
             : !hasTeamProfile
-              ? "Start by creating your team. Then invite a supervisor and developers, shape the first sprint, and leave approvals to your supervisor."
-              : "You run the workspace and the board. Invite your team, shape the first sprint, and leave approvals to your supervisor."
+              ? "Start by creating your team. As lead developer you run setup and the board, and still plan and build your own work."
+              : "You lead the workspace and the board, and still own your own plans and tasks. Leave approvals to your supervisor."
         }
         actions={
-          <Link href={primaryHref} className={buttonVariants({ variant: "primary" })}>
-            {primaryLabel}
-            <ArrowRight aria-hidden="true" />
-          </Link>
+          <>
+            {sprint ? (
+              <Link
+                href="/planning"
+                className={buttonVariants({ variant: "secondary" })}
+              >
+                My planning
+              </Link>
+            ) : null}
+            <Link href={primaryHref} className={buttonVariants({ variant: "primary" })}>
+              {primaryLabel}
+              <ArrowRight aria-hidden="true" />
+            </Link>
+          </>
         }
       />
 

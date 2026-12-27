@@ -96,7 +96,13 @@ await dialog.waitFor({ state: "visible" });
 await dialog.getByLabel("Sprint name").fill("Sprint 01 — Alpha Launch");
 await dialog.getByRole("textbox", { name: "Objective 1", exact: true }).fill("Alpha portal is live on staging");
 await dialog.getByRole("button", { name: "Continue" }).click();
-await dialog.getByLabel("Responsibility").fill("Frontend development");
+const sprintResponsibilities = dialog.getByLabel("Responsibility");
+const sprintResponsibilityCount = await sprintResponsibilities.count();
+for (let index = 0; index < sprintResponsibilityCount; index += 1) {
+  await sprintResponsibilities
+    .nth(index)
+    .fill(index === 0 ? "Feature delivery" : "Frontend development");
+}
 await dialog.getByRole("button", { name: "Continue" }).click();
 await dialog.getByRole("button", { name: "Create sprint" }).click();
 await page.waitForTimeout(800);
@@ -105,7 +111,7 @@ await page.getByRole("button", { name: "Add task" }).first().click();
 dialog = page.getByRole("dialog");
 await dialog.waitFor({ state: "visible" });
 await dialog.getByLabel("Title").fill("Alpha onboarding task");
-await dialog.locator("#new-task-assignee").selectOption({ index: 1 });
+await dialog.locator("#new-task-assignee").selectOption({ label: "Aisyah Rahman · Frontend Developer" });
 await dialog.getByRole("button", { name: "Add task" }).click();
 await page.waitForTimeout(600);
 dialog = page.getByRole("dialog");

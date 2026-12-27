@@ -35,14 +35,15 @@ const routes = [
   ["empty-tour-01-overview", "/"],
   ["empty-tour-02-workspace", "/workspace"],
   ["empty-tour-03-board", "/board"],
-  ["empty-tour-04-insights", "/insights"],
-  ["empty-tour-05-achievements", "/achievements"],
-  ["empty-tour-06-settings-profile", "/settings"],
-  ["empty-tour-07-settings-notifications", "/settings?tab=notifications"],
-  ["empty-tour-08-settings-team", "/settings?tab=team"],
-  ["empty-tour-09-settings-sprints", "/settings?tab=sprints"],
-  ["empty-tour-10-settings-gamification", "/settings?tab=gamification"],
-  ["empty-tour-11-settings-roles", "/settings?tab=roles"],
+  ["empty-tour-04-timeline", "/timeline"],
+  ["empty-tour-05-insights", "/insights"],
+  ["empty-tour-06-achievements", "/achievements"],
+  ["empty-tour-07-settings-profile", "/settings"],
+  ["empty-tour-08-settings-notifications", "/settings?tab=notifications"],
+  ["empty-tour-09-settings-team", "/settings?tab=team"],
+  ["empty-tour-10-settings-sprints", "/settings?tab=sprints"],
+  ["empty-tour-11-settings-gamification", "/settings?tab=gamification"],
+  ["empty-tour-12-settings-roles", "/settings?tab=roles"],
 ];
 
 for (const [name, route] of routes) {
@@ -52,10 +53,10 @@ for (const [name, route] of routes) {
 
 await page.setViewportSize({ width: 390, height: 844 });
 await goto("/");
-await shot("empty-tour-12-mobile-overview-fold", false);
+await shot("empty-tour-13-mobile-overview-fold", false);
 await page.getByRole("button", { name: "Open navigation" }).click();
 await page.waitForTimeout(350);
-await shot("empty-tour-13-mobile-nav-open", false);
+await shot("empty-tour-14-mobile-nav-open", false);
 
 console.log(`\nErrors captured: ${errors.length}`);
 for (const error of errors) console.log(error);

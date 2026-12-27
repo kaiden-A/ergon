@@ -11,13 +11,16 @@ npm run lint
 npm run typecheck
 npm run qa:flow
 npm run qa:teams
+npm run qa:timeline
 npm run qa:autofill
 npm run qa:tour
 npm run qa:theme
 ```
 
-The app starts as an **empty workspace** with one bootstrap **Project Manager** (`Project Manager`, `pm@ergon.local`) and **no teams yet**. Create the first team from **Workspace** or the Overview guide, then invite a supervisor and developers, create the first sprint as the PM, switch users from **View as**, let developers plan, and let the supervisor review and approve.
+The app starts as an **empty workspace** with one bootstrap **Lead Developer** (`Lead Developer`, `lead@ergon.local`) and **no teams yet**. Create the first team from **Workspace** or the Overview guide, then invite a supervisor and developers, create the first sprint, plan the week as a developer or lead developer, and review as the supervisor.
 
-**Workspace** lists every team you have, **New team** adds another, and the top-bar team switcher shows which team is active on Board, Planning, Approvals, Insights and everywhere else. Most creation forms include **Fill for me** to draft empty boxes.
+**Timeline** is the shared six-month roadmap in the main nav, shaped by the lead developer and supervisor. Everyone can see the current phase, the highlighted focus and phase emails. Weekly **Planning** stays available to lead developers and developers from the **Open planning** button on Overview (or `/planning`).
 
-All data lives in browser `localStorage` (`ergon-mock-v5`); **Reset workspace** returns to the team-less empty state. The sun/moon button in the top bar switches between Night Shift (dark) and Daylight (light).
+**Workspace** lists every team you have, **New team** adds another, and the top-bar team switcher shows which team is active on Board, Timeline, Approvals, Insights and everywhere else. Most creation forms include **Fill for me** to draft empty boxes.
+
+All data lives in browser `localStorage` (`ergon-mock-v7`); **Reset workspace** returns to the team-less empty state. The sun/moon button in the top bar switches between Night Shift (dark) and Daylight (light).

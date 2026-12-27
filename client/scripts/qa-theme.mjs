@@ -24,6 +24,14 @@ await context.addInitScript(() => {
       "ergon-mock-v4",
       JSON.stringify({ state: { team: { id: "team_old", name: "Old Team" } }, version: 1 }),
     );
+    window.localStorage.setItem(
+      "ergon-mock-v5",
+      JSON.stringify({ state: { teams: [{ id: "team_old", name: "Old Team" }] }, version: 1 }),
+    );
+    window.localStorage.setItem(
+      "ergon-mock-v6",
+      JSON.stringify({ state: { teams: [{ id: "team_old", name: "Old Team" }] }, version: 1 }),
+    );
     window.localStorage.setItem("ergon-mock-v1", "legacy");
     window.localStorage.setItem("ergon-theme", "light");
   } catch {
@@ -69,6 +77,8 @@ const legacyAfterLoad = await page.evaluate(() => ({
   v2: window.localStorage.getItem("ergon-mock-v2"),
   v3: window.localStorage.getItem("ergon-mock-v3"),
   v4: window.localStorage.getItem("ergon-mock-v4"),
+  v5: window.localStorage.getItem("ergon-mock-v5"),
+  v6: window.localStorage.getItem("ergon-mock-v6"),
   theme: window.localStorage.getItem("ergon-theme"),
 }));
 ok(
@@ -76,6 +86,8 @@ ok(
     legacyAfterLoad.v2 === null &&
     legacyAfterLoad.v3 === null &&
     legacyAfterLoad.v4 === null &&
+    legacyAfterLoad.v5 === null &&
+    legacyAfterLoad.v6 === null &&
     legacyAfterLoad.theme === null,
   "Legacy workspace data and theme keys are cleaned up on load",
 );
@@ -100,6 +112,7 @@ await shot("light-empty-overview");
 for (const [name, route] of [
   ["light-empty-workspace", "/workspace"],
   ["light-empty-board", "/board"],
+  ["light-empty-timeline", "/timeline"],
   ["light-empty-insights", "/insights"],
   ["light-empty-achievements", "/achievements"],
   ["light-empty-settings-team", "/settings?tab=team"],

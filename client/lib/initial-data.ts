@@ -263,6 +263,8 @@ export function createEmptyData(): AppData {
     achievements,
     userAchievements: [],
     teamAchievements,
+    timelinePhases: [],
+    timelineEmails: [],
     xpTransactions: [],
     streaks: [],
     retrospectives: [],

@@ -57,6 +57,7 @@ import {
   formatDateRange,
   relativeTime,
 } from "@/lib/format";
+import { isDeveloperRole } from "@/lib/permissions";
 import { PERMISSION_MATRIX } from "@/lib/permissions";
 import { useAppStore } from "@/lib/store";
 import type { GoalTone } from "@/lib/types";
@@ -84,15 +85,15 @@ export function TeamProfileView({ userId }: { userId: string }) {
   );
 
   const backHref =
-    viewer.id === target?.id && viewer.role === "developer"
+    viewer.id === target?.id && isDeveloperRole(viewer.role)
       ? "/"
-      : viewer.role === "developer"
+      : isDeveloperRole(viewer.role)
         ? "/achievements"
         : "/insights";
   const backLabel =
-    viewer.id === target?.id && viewer.role === "developer"
+    viewer.id === target?.id && isDeveloperRole(viewer.role)
       ? "Back to overview"
-      : viewer.role === "developer"
+      : isDeveloperRole(viewer.role)
         ? "Back to achievements"
         : "Back to team insights";
 
@@ -121,7 +122,7 @@ export function TeamProfileView({ userId }: { userId: string }) {
     );
   }
 
-  const isDeveloper = target.role === "developer";
+  const isDeveloper = isDeveloperRole(target.role);
   const responsibilities = activeSprint
     ? getResponsibilitiesForUser(state, target.id, activeSprint.id)
     : [];
@@ -583,7 +584,7 @@ export function TeamProfileView({ userId }: { userId: string }) {
               {permissions.length} capability group{permissions.length === 1 ? "" : "s"} at this
               scope.{" "}
               {target.role === "lead"
-                ? "Project managers run workspace setup, sprints, and the board; they do not review plans or decide approval requests."
+                ? "Lead developers run workspace setup, sprints, and the board, and also own their own weekly plans and tasks. Supervisors still review and approve plans."
                 : target.role === "supervisor"
                   ? "Supervisors provide non-technical oversight: they review plans, decide approval requests, and follow team signals."
                   : "Developers own their weekly plans, tasks, blockers, and approval requests; they do not manage the workspace."}
@@ -664,8 +665,8 @@ export function TeamProfileView({ userId }: { userId: string }) {
                 </div>
               </dl>
               <p className="mt-4 border-t border-line pt-3.5 text-[11px] leading-relaxed text-faint">
-                Project managers and supervisors do not earn XP or badges. Recognition belongs
-                to the developers doing the delivery work.
+                Supervisors do not earn XP or badges. Recognition belongs to the lead developer
+                and developers doing the delivery work.
               </p>
             </section>
           </div>

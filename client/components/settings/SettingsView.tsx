@@ -37,7 +37,6 @@ import {
   getActiveSprint,
   getActiveTeam,
   getCurrentUser,
-  getDevelopers,
   getLeadDevelopers,
   getSupervisors,
   getTeamUsers,
@@ -100,13 +99,13 @@ const TIMEZONES = [
 const ROLE_TONE: Record<Role, "mint" | "info" | "violet"> = {
   supervisor: "mint",
   developer: "info",
-  pm: "violet",
+  lead: "violet",
 };
 
 const ROLE_ICON: Record<Role, LucideIcon> = {
   supervisor: ShieldCheck,
   developer: SlidersHorizontal,
-  pm: Briefcase,
+  lead: Briefcase,
 };
 
 const ROLE_ORDER: Role[] = ["lead", "supervisor", "developer"];
@@ -168,14 +167,14 @@ export function SettingsView() {
           <span className="mb-4 inline-flex size-12 items-center justify-center rounded-2xl border border-line bg-tint/[0.045] text-muted">
             <Lock className="size-5" aria-hidden="true" />
           </span>
-          <p className="eyebrow text-mint">Project manager only</p>
+          <p className="eyebrow text-mint">Lead developer only</p>
           <h2 className="serif-accent mt-2 text-[30px] leading-[1.08] text-ink">
-            That setting belongs to the project manager.
+            That setting belongs to a lead developer.
           </h2>
           <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
             You&apos;re viewing ERGON as {user.name} ({ROLE_LABELS[user.role]}). Your profile and
             notification preferences are available here. Switch persona in the top bar to a
-            project manager to change these settings.
+            lead developer to change these settings.
           </p>
           <Button variant="primary" className="mt-5" onClick={() => setTab("profile")}>
             Back to profile
@@ -262,7 +261,7 @@ function ProfileTab() {
               placeholder="e.g. Frontend Developer"
             />
           </Field>
-          <Field label="Email" htmlFor="profile-email" hint="Managed by your project manager.">
+          <Field label="Email" htmlFor="profile-email" hint="Managed by your lead developer.">
             <Input id="profile-email" value={user.email} readOnly disabled />
           </Field>
           <Field label="Access" htmlFor="profile-role" hint="Your role decides what you can open.">
@@ -389,7 +388,7 @@ function NotificationsTab() {
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
               {isLead
                 ? "Turn a reminder on or off, or move the day and time. Changes are saved immediately and apply to future scheduled reminders. In this mockup the schedule is configuration — it does not run background jobs."
-                : "These reminders are configured by a project manager. Developers receive the planning, reflection, and sprint reminders that are switched on."}
+                : "These reminders are configured by a lead developer. Developers receive the planning, reflection, and sprint reminders that are switched on."}
             </p>
           </div>
           {isLead ? (
@@ -397,7 +396,7 @@ function NotificationsTab() {
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-tint/[0.03] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.08em] text-faint">
               <Lock className="size-3" aria-hidden="true" />
-              PM managed
+              Lead developer
             </span>
           )}
         </div>
@@ -507,7 +506,7 @@ function NotificationsTab() {
 }
 
 // ---------------------------------------------------------------------------
-// Team (project manager)
+// Team (lead developer)
 // ---------------------------------------------------------------------------
 
 function TeamTab() {
@@ -523,7 +522,7 @@ function TeamTab() {
       description.trim() !== (activeTeam?.description ?? "")
     : Boolean(name.trim() || description.trim());
   const teamUsers = getTeamUsers(state);
-  const developers = getDevelopers(state);
+  const developers = teamUsers.filter((member) => member.role === "developer");
   const supervisors = getSupervisors(state);
   const leadDevelopers = getLeadDevelopers(state);
 
@@ -577,7 +576,7 @@ function TeamTab() {
             Create your team.
           </h2>
           <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
-            Give the team a name and a one-line purpose. You become its team lead, and
+            Give the team a name and a one-line purpose. You become its lead developer, and
             invitations open as soon as the team exists.
           </p>
           <form onSubmit={saveTeam} className="mt-5 space-y-4">
@@ -708,7 +707,7 @@ function TeamTab() {
         <div className="mt-5 grid grid-cols-3 gap-2.5 border-t border-line pt-5">
           <TeamCount label="Developers" value={developers.length} />
           <TeamCount label="Supervisors" value={supervisors.length} />
-          <TeamCount label="Project managers" value={leadDevelopers.length} />
+          <TeamCount label="Lead developers" value={leadDevelopers.length} />
         </div>
       </section>
 
@@ -721,7 +720,7 @@ function TeamTab() {
             </h2>
             <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted">
               Role changes take effect immediately in navigation and permissions. You cannot
-              change your own role — another project manager must do it.
+              change your own role — another lead developer must do it.
             </p>
           </div>
           <Button variant="primary" size="sm" onClick={() => setInviteOpen(true)}>
@@ -764,13 +763,13 @@ function TeamTab() {
                     className="h-8 w-[184px] text-xs"
                     title={
                       isSelf
-                        ? "You cannot change your own role. Ask another project manager."
+                        ? "You cannot change your own role. Ask another lead developer."
                         : `Change ${member.name}'s role`
                     }
                   >
                     <option value="developer">Developer</option>
                     <option value="supervisor">Supervisor</option>
-                    <option value="lead">Project manager (PM)</option>
+                    <option value="lead">Lead Developer</option>
                   </Select>
                 </div>
               </li>
@@ -779,9 +778,9 @@ function TeamTab() {
         </ul>
 
         <p className="mt-3 border-t border-line pt-3.5 text-[11px] leading-relaxed text-faint">
-          Project managers run setup, people, rules, sprints, and the board. Supervisors review
-          plans, decide approval requests, and follow team insights. Developers own weekly plans,
-          tasks, and approval requests. Notifications update automatically.
+          Lead developers run setup, people, rules, sprints, and the board, and also own weekly plans
+          and tasks. Supervisors review plans, decide approval requests, and follow team insights.
+          Developers own weekly plans, tasks, and approval requests. Notifications update automatically.
         </p>
       </section>
 
@@ -900,7 +899,7 @@ function InviteForm({
             >
               <option value="developer">Developer</option>
               <option value="supervisor">Supervisor</option>
-              <option value="lead">Project manager (PM)</option>
+              <option value="lead">Lead Developer</option>
             </Select>
           </Field>
         </div>
@@ -930,7 +929,7 @@ function InviteForm({
 }
 
 // ---------------------------------------------------------------------------
-// Sprint defaults (project manager)
+// Sprint defaults (lead developer)
 // ---------------------------------------------------------------------------
 
 function SprintsTab() {
@@ -984,7 +983,7 @@ function SprintsTab() {
           A sensible starting point for the next sprint
         </h2>
         <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
-          The sprint wizard pre-fills these values. Every project manager can still adjust dates
+          The sprint wizard pre-fills these values. Every lead developer can still adjust dates
           and timing for a specific sprint. Existing sprints are never changed by editing defaults.
         </p>
 
@@ -1125,7 +1124,7 @@ function SprintsTab() {
             </>
           ) : (
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              No active sprint. A project manager can create one from the board.
+              No active sprint. A lead developer can create one from the board.
             </p>
           )}
         </section>
@@ -1157,7 +1156,7 @@ function SprintsTab() {
 }
 
 // ---------------------------------------------------------------------------
-// Gamification (project manager)
+// Gamification (lead developer)
 // ---------------------------------------------------------------------------
 
 function GamificationTab() {
@@ -1381,7 +1380,7 @@ function XpRuleRow({ rule }: { rule: XpRule }) {
 }
 
 // ---------------------------------------------------------------------------
-// Roles & permissions (project manager)
+// Roles & permissions (lead developer)
 // ---------------------------------------------------------------------------
 
 function RolesTab() {
@@ -1389,7 +1388,7 @@ function RolesTab() {
   const roleCounts: Record<Role, number> = {
     developer: state.users.filter((user) => user.role === "developer").length,
     supervisor: state.users.filter((user) => user.role === "supervisor").length,
-    pm: state.users.filter((user) => user.role === "lead").length,
+    lead: state.users.filter((user) => user.role === "lead").length,
   };
 
   return (
@@ -1502,7 +1501,7 @@ function RolesTab() {
         <div className="flex flex-col gap-3 border-t border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p className="max-w-2xl text-[11px] leading-relaxed text-faint">
             These role definitions are read-only in the mockup. To change what someone can access,
-            change their role in the Team tab. You cannot remove the last project manager or change
+            change their role in the Team tab. You cannot remove the last lead developer or change
             your own role.
           </p>
           <Link
@@ -1519,8 +1518,8 @@ function RolesTab() {
           <p className="eyebrow text-mint">Where theory meets the UI</p>
           <p className="mt-2 text-xs leading-relaxed text-muted">
             The same permission map removes navigation items you cannot use, blocks Team Insights
-            from developers, keeps plan reviews and approvals with supervisors, and lets project
-            managers run setup and the board without approving plans. Try switching persona in
+            from developers, keeps plan reviews and approvals with supervisors, and lets lead
+            developers run setup, plan their own work, and run the board without approving plans. Try switching persona in
             the top bar to see the app reshape around the role.
           </p>
         </section>

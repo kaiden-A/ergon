@@ -122,7 +122,7 @@ export function TeamsView() {
           <p className="mt-2 max-w-md text-xs leading-relaxed text-muted">
             {canManage
               ? "A team holds its own people, sprints and board. Create one, then invite a supervisor and developers to get moving."
-              : "A project manager can add you to a team. Once you belong to one, it will appear here."}
+              : "A lead developer can add you to a team. Once you belong to one, it will appear here."}
           </p>
           {canManage ? (
             <Button variant="primary" className="mt-5" onClick={() => setNewTeamOpen(true)}>
@@ -182,7 +182,7 @@ function TeamCard({
   const doneTasks = sprintTasks.filter((task) => task.status === "done").length;
   const developers = members.filter((member) => member.role === "developer").length;
   const supervisors = members.filter((member) => member.role === "supervisor").length;
-  const managers = members.filter((member) => member.role === "lead").length;
+  const leads = members.filter((member) => member.role === "lead").length;
   const visibleMembers = members.slice(0, 5);
 
   return (
@@ -237,7 +237,7 @@ function TeamCard({
             {members.length}
           </dd>
           <dd className="mt-1 text-[10px] leading-tight text-faint">
-            {developers} dev · {supervisors} sup · {managers} PM
+            {developers} dev · {supervisors} sup · {leads} lead
           </dd>
         </div>
         <div className="rounded-xl border border-line bg-tint/[0.03] px-3 py-2.5">
@@ -396,7 +396,7 @@ function NewTeamForm({
         ) : null}
         <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[11px] leading-relaxed text-faint">
-            You become the team lead. Invite a supervisor and developers next.
+            You become the team&apos;s lead developer. Invite a supervisor and developers next.
           </p>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>

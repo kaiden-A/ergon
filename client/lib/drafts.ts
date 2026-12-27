@@ -4,6 +4,7 @@ import {
   getDevelopers,
   getResponsibilitiesForUser,
   getTeamSprints,
+  getTimelinePhases,
 } from "@/lib/domain";
 import { addDaysISO, dateOnly } from "@/lib/format";
 import { isDeveloperRole } from "@/lib/permissions";
@@ -374,6 +375,70 @@ export function suggestWeeklyReview(
 
 export const REVIEW_ROW_NOTE =
   "Took longer than expected — competing priorities used the buffer. Carrying a smaller first step into next week.";
+
+// ---------------------------------------------------------------------------
+// Timeline phase
+// ---------------------------------------------------------------------------
+
+const TIMELINE_PHASE_POOL = [
+  {
+    title: "Phase 1 · Foundation",
+    description:
+      "Agree the problem, map the current workflow, and ship the shared groundwork the rest of the roadmap depends on.",
+  },
+  {
+    title: "Phase 2 · Core Build",
+    description:
+      "Build the main experience end to end and put a reviewable version on staging every week.",
+  },
+  {
+    title: "Phase 3 · Launch & Handover",
+    description:
+      "Pilot with real users, fix the sharp edges, document the handover, and launch with the team ready to support it.",
+  },
+  {
+    title: "Phase 4 · Review & Next Bets",
+    description:
+      "Measure what changed, close the loop with the team, and choose the next six-month direction from evidence.",
+  },
+];
+
+export interface TimelinePhaseDraft {
+  title: string;
+  description: string;
+  startDate: string;
+  endDate: string;
+  highlighted: boolean;
+  notifyOnStart: boolean;
+}
+
+export function suggestTimelinePhase(
+  state: AppData,
+  teamId?: string | null,
+): TimelinePhaseDraft {
+  const phases = getTimelinePhases(state, teamId ?? undefined);
+  const used = new Set(phases.map((phase) => phase.title.toLowerCase()));
+  const template =
+    TIMELINE_PHASE_POOL.find((item) => !used.has(item.title.toLowerCase())) ?? {
+      title: `Phase ${phases.length + 1} · Next milestone`,
+      description:
+        "A clear next slice of work with a reviewable outcome by the end of the phase.",
+    };
+  const latestEnd = phases
+    .map((phase) => phase.endDate)
+    .sort()
+    .at(-1);
+  const startDate = latestEnd
+    ? addDaysISO(latestEnd, 1)
+    : dateOnly(state.demoNow);
+  return {
+    ...template,
+    startDate,
+    endDate: addDaysISO(startDate, 55),
+    highlighted: false,
+    notifyOnStart: true,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Retrospective

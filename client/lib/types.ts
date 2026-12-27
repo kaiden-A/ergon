@@ -91,6 +91,31 @@ export interface TeamMember {
   joinedAt: string;
 }
 
+export interface TimelinePhase {
+  id: string;
+  teamId: string;
+  title: string;
+  description: string;
+  startDate: string;
+  endDate: string;
+  highlighted: boolean;
+  notifyOnStart: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TimelineEmail {
+  id: string;
+  teamId: string;
+  phaseId: string;
+  phaseTitle: string;
+  subject: string;
+  body: string;
+  sentAt: string;
+  sentBy: string;
+  recipientIds: string[];
+}
+
 export interface Objective {
   id: string;
   title: string;
@@ -463,6 +488,8 @@ export interface AppData {
   achievements: Achievement[];
   userAchievements: UserAchievement[];
   teamAchievements: TeamAchievement[];
+  timelinePhases: TimelinePhase[];
+  timelineEmails: TimelineEmail[];
   xpTransactions: XpTransaction[];
   streaks: Streak[];
   retrospectives: Retrospective[];
