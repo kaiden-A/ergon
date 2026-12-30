@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { RotateCcw } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { GlassPane } from "@/components/neoteric/glass-pane";
 import { Brand } from "@/components/shell/Brand";
 import {
@@ -156,10 +156,11 @@ export function Sidebar({
           <button
             type="button"
             onClick={onReset}
+            aria-label="Sign out"
             className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-faint transition-colors hover:bg-tint/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
           >
-            <RotateCcw className="size-3" aria-hidden="true" />
-            Reset
+            <LogOut className="size-3" aria-hidden="true" />
+            Sign out
           </button>
         </div>
       </div>

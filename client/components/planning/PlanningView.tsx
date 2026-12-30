@@ -196,12 +196,12 @@ export function PlanningView() {
     setDialog({ open: true, commitmentId: commitment.id, defaultDate: commitment.scheduledDate });
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!bundle?.plan) {
       toast.error("Add at least one commitment before submitting.");
       return;
     }
-    const result = state.submitWeeklyPlan(bundle.plan.id);
+    const result = await state.submitWeeklyPlan(bundle.plan.id);
     if (!result.ok) {
       toast.error(result.message ?? "Could not submit the plan.");
       return;
@@ -209,8 +209,8 @@ export function PlanningView() {
     toast.success(result.message ?? "Plan submitted for review.");
   };
 
-  const handleDelete = (commitment: Commitment) => {
-    const result = state.deleteCommitment(commitment.id);
+  const handleDelete = async (commitment: Commitment) => {
+    const result = await state.deleteCommitment(commitment.id);
     if (!result.ok) {
       toast.error(result.message ?? "Could not remove the commitment.");
       return;
@@ -309,10 +309,10 @@ export function PlanningView() {
                       key={`${selectedWeek.weekStart}-${bundle.plan?.weeklyFocus ?? ""}`}
                       id="weekly-focus"
                       defaultValue={bundle.plan?.weeklyFocus ?? ""}
-                      onBlur={(event) => {
+                      onBlur={async (event) => {
                         const next = event.target.value.trim();
                         if (next === (bundle.plan?.weeklyFocus ?? "").trim()) return;
-                        const result = state.updateWeeklyFocus({
+                        const result = await state.updateWeeklyFocus({
                           sprintId: sprint.id,
                           weekStart: selectedWeek.weekStart,
                           weekEnd: selectedWeek.weekEnd,
@@ -816,9 +816,9 @@ function SprintPlanPanel({ sprint, userId }: { sprint: Sprint; userId: string })
     setMilestones((current) => current.filter((item) => item.id !== id));
   };
 
-  const save = () => {
+  const save = async () => {
     const cleaned = milestones.map((item) => ({ ...item, title: item.title.trim() })).filter((item) => item.title);
-    const result = state.saveSprintIntent({
+    const result = await state.saveSprintIntent({
       sprintId: sprint.id,
       summary,
       milestones: cleaned.map((item) => ({

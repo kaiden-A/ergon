@@ -219,13 +219,13 @@ function ProfileTab() {
   const [error, setError] = useState("");
   const dirty = name.trim() !== user.name || title.trim() !== user.title;
 
-  const save = (event: React.FormEvent) => {
+  const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (name.trim().length < 2) {
       setError("Your profile needs a name.");
       return;
     }
-    const result = state.updateProfile({ name, title });
+    const result = await state.updateProfile({ name, title });
     if (!result.ok) {
       setError(result.message ?? "Could not save your profile.");
       return;
@@ -331,7 +331,7 @@ function NotificationsTab() {
   const prefs = user.notificationPrefs;
 
   const setPref = (patch: { inApp?: boolean; emailDigest?: boolean }) => {
-    state.updateNotificationPrefs(patch);
+    void state.updateNotificationPrefs(patch);
     toast.success("Notification preferences saved.");
   };
 
@@ -371,8 +371,8 @@ function NotificationsTab() {
                 </span>
               </p>
               <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted">
-                A short summary of what needs you. Email delivery is not connected in this mockup,
-                but the preference is saved so the contract is clear.
+                A short summary of what needs you. Digest sending is not scheduled yet, but the
+                preference is saved so the contract is clear.
               </p>
             </div>
             <Switch
@@ -395,7 +395,7 @@ function NotificationsTab() {
             </h2>
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
               {isLead
-                ? "Turn a reminder on or off, or move the day and time. Changes are saved immediately and apply to future scheduled reminders. In this mockup the schedule is configuration — it does not run background jobs."
+                ? "Turn a reminder on or off, or move the day and time. Changes are saved immediately and apply to future scheduled reminders. Scheduled sending is not enabled yet."
                 : "These reminders are configured by a lead developer. Developers receive the planning, reflection, and sprint reminders that are switched on."}
             </p>
           </div>
@@ -436,8 +436,8 @@ function NotificationsTab() {
                   <Select
                     id={`notif-day-${rule.id}`}
                     value={rule.day}
-                    onChange={(event) => {
-                      const result = state.updateNotificationRule(rule.id, {
+                    onChange={async (event) => {
+                      const result = await state.updateNotificationRule(rule.id, {
                         day: event.target.value,
                       });
                       if (!result.ok) toast.error(result.message ?? "Could not update the reminder.");
@@ -457,9 +457,9 @@ function NotificationsTab() {
                     id={`notif-time-${rule.id}`}
                     type="time"
                     value={rule.time}
-                    onChange={(event) => {
+                    onChange={async (event) => {
                       if (!event.target.value) return;
-                      const result = state.updateNotificationRule(rule.id, {
+                      const result = await state.updateNotificationRule(rule.id, {
                         time: event.target.value,
                       });
                       if (!result.ok) toast.error(result.message ?? "Could not update the reminder.");
@@ -469,8 +469,8 @@ function NotificationsTab() {
                   <span className="ml-0.5 inline-flex items-center gap-2">
                     <Switch
                       checked={rule.enabled}
-                      onCheckedChange={(checked) => {
-                        const result = state.updateNotificationRule(rule.id, { enabled: checked });
+                      onCheckedChange={async (checked) => {
+                        const result = await state.updateNotificationRule(rule.id, { enabled: checked });
                         if (!result.ok) toast.error(result.message ?? "Could not update the reminder.");
                       }}
                       label={`${rule.enabled ? "Disable" : "Enable"} ${rule.label}`}
@@ -635,10 +635,9 @@ function AppTab() {
         <GlassPanel as="section" className="p-5">
           <p className="eyebrow text-mint">Good to know</p>
           <p className="mt-2 text-xs leading-relaxed text-muted">
-            Installing only adds an app icon and its own window — your data does not move. This
-            mockup stores the workspace in this browser&apos;s local storage, so a different browser
-            or device starts with its own copy. To remove the app, uninstall it from your home
-            screen or browser settings.
+            Installing only adds an app icon and its own window — your data does not move. Your
+            workspace is stored on the ERGON server, so your teams follow you across browsers and
+            devices. To remove the app, uninstall it from your home screen or browser settings.
           </p>
         </GlassPanel>
       </aside>
@@ -702,11 +701,11 @@ function TeamTab() {
     toast.success("Team draft filled. Edit anything you like.");
   };
 
-  const saveTeam = (event: React.FormEvent) => {
+  const saveTeam = async (event: React.FormEvent) => {
     event.preventDefault();
     const result = hasTeam
-      ? state.updateTeam({ name, description })
-      : state.createTeam({ name, description });
+      ? await state.updateTeam({ name, description })
+      : await state.createTeam({ name, description });
     if (!result.ok) {
       setTeamError(result.message ?? "Could not save the team.");
       return;
@@ -720,8 +719,8 @@ function TeamTab() {
     setTeamError("");
   };
 
-  const changeRole = (userId: string, role: Role) => {
-    const result = state.updateMemberRole(userId, role);
+  const changeRole = async (userId: string, role: Role) => {
+    const result = await state.updateMemberRole(userId, role);
     if (!result.ok) {
       toast.error(result.message ?? "Could not change the role.");
       return;
@@ -999,9 +998,9 @@ function InviteForm({
     toast.success("Invite draft filled. Edit anything you like.");
   };
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const result = state.inviteMember({ name, email, title, role });
+    const result = await state.inviteMember({ name, email, title, role });
     if (!result.ok) {
       setError(result.message ?? "Could not add the member.");
       return;
@@ -1015,7 +1014,7 @@ function InviteForm({
       <DialogHeader
         eyebrow="Invite member"
         title="Add someone to the team."
-        description="They will appear in the team directory and can be assigned responsibilities immediately. In this mockup they are added right away — no email is sent."
+        description="They will appear in the team directory and can be assigned responsibilities immediately. We'll email them an invite to sign in with Elysiaa SSO."
       />
       <form onSubmit={submit} className="mt-5 space-y-4">
         <FillForMe
@@ -1118,14 +1117,14 @@ function SprintsTab() {
   const dirty = snapshot !== saved;
   const activeSprint = getActiveSprint(state);
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const parsedDays = Number(days);
     if (!Number.isFinite(parsedDays) || parsedDays < 3 || parsedDays > 30) {
       setError("Sprint length must be between 3 and 30 days.");
       return;
     }
-    const result = state.updateWorkspaceSettings({
+    const result = await state.updateWorkspaceSettings({
       defaultSprintDays: parsedDays,
       planningOpensDay: opens,
       planDueDay: due,
@@ -1371,8 +1370,8 @@ function GamificationTab() {
             How contribution adds up
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-muted">
-            Levels use cumulative XP thresholds. Thresholds and titles are fixed in this mockup,
-            while XP values above are configurable.
+            Levels use cumulative XP thresholds. Thresholds and titles are fixed, while XP
+            values above are configurable.
           </p>
           <ol className="mt-4 grid gap-2 sm:grid-cols-2">
             {LEVEL_THRESHOLDS.map((threshold, index) => {
@@ -1429,7 +1428,7 @@ function GamificationTab() {
           </GlassPanel>
 
           <GlassPanel as="section" className="p-5 sm:p-6">
-            <p className="eyebrow">What is fixed in this mockup</p>
+            <p className="eyebrow">What is fixed</p>
             <ul className="mt-3 space-y-2 text-[11.5px] leading-relaxed text-muted">
               <li className="flex items-start gap-2">
                 <Check className="mt-0.5 size-3.5 shrink-0 text-mint" aria-hidden="true" />
@@ -1463,7 +1462,7 @@ function XpRuleRow({ rule }: { rule: XpRule }) {
   const state = useAppStore();
   const [value, setValue] = useState(String(rule.xp));
 
-  const commit = () => {
+  const commit = async () => {
     const parsed = Number(value);
     if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1000) {
       toast.error("XP values must be between 0 and 1000.");
@@ -1471,7 +1470,7 @@ function XpRuleRow({ rule }: { rule: XpRule }) {
       return;
     }
     if (Math.round(parsed) === rule.xp) return;
-    const result = state.updateXpRule(rule.id, { xp: Math.round(parsed) });
+    const result = await state.updateXpRule(rule.id, { xp: Math.round(parsed) });
     if (!result.ok) {
       toast.error(result.message ?? "Could not update the XP rule.");
       setValue(String(rule.xp));
@@ -1522,8 +1521,8 @@ function XpRuleRow({ rule }: { rule: XpRule }) {
         <span className="inline-flex items-center gap-2">
           <Switch
             checked={rule.enabled}
-            onCheckedChange={(checked) => {
-              const result = state.updateXpRule(rule.id, { enabled: checked });
+            onCheckedChange={async (checked) => {
+              const result = await state.updateXpRule(rule.id, { enabled: checked });
               if (!result.ok) {
                 toast.error(result.message ?? "Could not update the XP rule.");
                 return;
@@ -1602,7 +1601,7 @@ function RolesTab() {
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-tint/[0.03] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.08em] text-faint">
             <Lock className="size-3" aria-hidden="true" />
-            Fixed in this mockup
+            Fixed
           </span>
         </div>
 
@@ -1664,7 +1663,7 @@ function RolesTab() {
 
         <div className="flex flex-col gap-3 border-t border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p className="max-w-2xl text-[11px] leading-relaxed text-faint">
-            These role definitions are read-only in the mockup. To change what someone can access,
+            These role definitions are read-only. To change what someone can access,
             change their role in the Team tab. You cannot remove the last lead developer or change
             your own role.
           </p>

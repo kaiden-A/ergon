@@ -132,14 +132,26 @@ def callback(
     except ZitadelError as exc:
         raise HTTPException(status_code=502, detail=f"Sign-in failed: {exc}") from exc
 
+    # Zitadel may issue an ID token that carries only the subject. Fill in the
+    # profile and email from the userinfo endpoint using the access token.
+    userinfo: dict = {}
+    access_token = tokens.get("access_token")
+    if access_token and (not claims.get("name") or not claims.get("email")):
+        try:
+            userinfo = zitadel.fetch_userinfo(str(access_token))
+        except (httpx.HTTPError, ZitadelError, ValueError):
+            # Profile enrichment is best-effort: never block a valid sign-in.
+            userinfo = {}
+
     subject = str(claims["sub"])
     issuer = settings.zitadel_issuer.rstrip("/")
+    name, email = auth_services.profile_from_claims(claims, userinfo)
     user = auth_services.find_or_create_member(
         db,
         issuer=issuer,
         subject=subject,
-        email=claims.get("email"),
-        name=claims.get("name") or claims.get("preferred_username"),
+        email=email,
+        name=name,
         settings=settings,
     )
 

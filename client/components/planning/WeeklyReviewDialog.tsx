@@ -324,7 +324,7 @@ function ReviewForm({
     return true;
   };
 
-  const save = (submit: boolean) => {
+  const save = async (submit: boolean) => {
     if (!validateRows()) return;
     if (
       submit &&
@@ -334,7 +334,7 @@ function ReviewForm({
       toast.error("Answer all three questions before submitting.");
       return;
     }
-    const result = state.saveWeeklyReview(
+    const result = await state.saveWeeklyReview(
       {
         planId: plan.id,
         accomplished: answers.accomplished,

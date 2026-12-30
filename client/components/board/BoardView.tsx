@@ -268,7 +268,7 @@ export function BoardView() {
     setActiveId(String(event.active.id));
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
+  const handleDragEnd = async (event: DragEndEvent) => {
     setActiveId(null);
     const taskId = String(event.active.id);
     const overId = event.over?.id;
@@ -284,7 +284,7 @@ export function BoardView() {
       );
       return;
     }
-    const result = state.moveTask(taskId, target);
+    const result = await state.moveTask(taskId, target);
     if (!result.ok) {
       toast.error(result.message ?? "Could not move the task.");
       return;
@@ -1058,9 +1058,9 @@ function CardMoveMenu({
 }) {
   const state = useAppStore();
   const assignee = getUser(state, task.assigneeId);
-  const moveTo = (status: TaskStatus) => {
+  const moveTo = async (status: TaskStatus) => {
     if (status === task.status) return;
-    const result = state.moveTask(task.id, status);
+    const result = await state.moveTask(task.id, status);
     if (!result.ok) {
       toast.error(result.message ?? "Could not move the task.");
       return;

@@ -158,9 +158,9 @@ function TaskDetailBody({
     setEditing(true);
   };
 
-  const handleMove = (next: TaskStatus) => {
+  const handleMove = async (next: TaskStatus) => {
     if (next === task.status) return;
-    const result = state.moveTask(task.id, next);
+    const result = await state.moveTask(task.id, next);
     if (!result.ok) {
       toast.error(result.message ?? "Could not move the task.");
       return;
@@ -172,13 +172,13 @@ function TaskDetailBody({
     }
   };
 
-  const saveDetails = (event: React.FormEvent) => {
+  const saveDetails = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!title.trim()) {
       setTitleError("A task needs a title.");
       return;
     }
-    const result = state.updateTask(task.id, {
+    const result = await state.updateTask(task.id, {
       title,
       description,
       priority,
@@ -195,10 +195,10 @@ function TaskDetailBody({
     setEditing(false);
   };
 
-  const addSubtask = (event: React.FormEvent) => {
+  const addSubtask = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!subtaskTitle.trim()) return;
-    const result = state.addSubtask(task.id, subtaskTitle);
+    const result = await state.addSubtask(task.id, subtaskTitle);
     if (!result.ok) {
       toast.error(result.message ?? "Could not add the subtask.");
       return;
@@ -206,18 +206,18 @@ function TaskDetailBody({
     setSubtaskTitle("");
   };
 
-  const toggleSubtask = (subtaskId: string) => {
-    const result = state.toggleSubtask(task.id, subtaskId);
+  const toggleSubtask = async (subtaskId: string) => {
+    const result = await state.toggleSubtask(task.id, subtaskId);
     if (!result.ok) toast.error(result.message ?? "Could not update the subtask.");
   };
 
-  const addLink = (event: React.FormEvent) => {
+  const addLink = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!linkUrl.trim()) {
       toast.error("Paste a link first.");
       return;
     }
-    const result = state.addTaskLink(task.id, linkLabel, linkUrl);
+    const result = await state.addTaskLink(task.id, linkLabel, linkUrl);
     if (!result.ok) {
       toast.error(result.message ?? "Could not attach the link.");
       return;
@@ -227,15 +227,15 @@ function TaskDetailBody({
     toast.success("Link attached.");
   };
 
-  const removeLink = (linkId: string) => {
-    const result = state.removeTaskLink(task.id, linkId);
+  const removeLink = async (linkId: string) => {
+    const result = await state.removeTaskLink(task.id, linkId);
     if (!result.ok) toast.error(result.message ?? "Could not remove the link.");
   };
 
-  const submitComment = (event: React.FormEvent) => {
+  const submitComment = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!comment.trim()) return;
-    const result = state.addTaskComment(task.id, comment);
+    const result = await state.addTaskComment(task.id, comment);
     if (!result.ok) {
       toast.error(result.message ?? "Could not add the update.");
       return;
@@ -243,13 +243,13 @@ function TaskDetailBody({
     setComment("");
   };
 
-  const submitBlocker = (event: React.FormEvent) => {
+  const submitBlocker = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!blockerDescription.trim() || !blockerReason.trim() || !blockerAssistance.trim()) {
       setBlockerError("Describe what is stuck, why, and what would unblock it.");
       return;
     }
-    const result = state.reportBlocker({
+    const result = await state.reportBlocker({
       taskId: task.id,
       description: blockerDescription,
       reason: blockerReason,
@@ -269,10 +269,10 @@ function TaskDetailBody({
     setBlockerError("");
   };
 
-  const resolveBlocker = (event: React.FormEvent) => {
+  const resolveBlocker = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!openBlocker) return;
-    const result = state.resolveBlocker(openBlocker.id, resolutionNote);
+    const result = await state.resolveBlocker(openBlocker.id, resolutionNote);
     if (!result.ok) {
       toast.error(result.message ?? "Could not resolve the blocker.");
       return;

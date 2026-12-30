@@ -133,7 +133,7 @@ function ApprovalRequestForm({
     toast.success("Request draft filled. Edit anything you like.");
   };
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!sprint) {
       setError("There is no active sprint for this request.");
@@ -143,7 +143,7 @@ function ApprovalRequestForm({
       setError("Fill in every field so the trade-off is clear to someone reading it cold.");
       return;
     }
-    const result = state.createApproval({
+    const result = await state.createApproval({
       kind,
       title,
       description,

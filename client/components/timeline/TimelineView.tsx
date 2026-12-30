@@ -108,8 +108,8 @@ export function TimelineView() {
     ? phases.find((phase) => phase.id === dialog.phaseId)
     : undefined;
 
-  const toggleHighlight = (phase: TimelinePhase) => {
-    const result = state.updateTimelinePhase(phase.id, {
+  const toggleHighlight = async (phase: TimelinePhase) => {
+    const result = await state.updateTimelinePhase(phase.id, {
       highlighted: !phase.highlighted,
     });
     if (!result.ok) {
@@ -123,8 +123,8 @@ export function TimelineView() {
     );
   };
 
-  const sendEmail = (phase: TimelinePhase) => {
-    const result = state.sendTimelinePhaseEmail(phase.id);
+  const sendEmail = async (phase: TimelinePhase) => {
+    const result = await state.sendTimelinePhaseEmail(phase.id);
     if (!result.ok) {
       toast.error(result.message ?? "Could not send the phase email.");
       return;
@@ -496,9 +496,8 @@ export function TimelineView() {
                   automatically. Any phase can also be sent with <span className="font-medium text-ink">Email phase</span>.
                 </p>
                 <p className="mt-3 rounded-xl border border-line bg-tint/[0.03] px-3.5 py-3 text-[11.5px] leading-relaxed text-faint">
-                  Prototype behaviour: sending a phase email writes to the log, sends in-app
-                  notifications to every team member, and records the recipients. No real email
-                  leaves the browser.
+                  Every send is recorded here with its recipients. Teammates receive an email
+                  (when the workspace has a sending domain configured) and an in-app notification.
                 </p>
               </GlassPanel>
             </div>
@@ -556,8 +555,7 @@ function TimelineEmailIntro({ className }: { className?: string }) {
       </p>
       <p className="mt-2 text-xs leading-relaxed text-muted">
         Once the roadmap exists, every new phase can email the team to remind everyone where we
-        are now. In this prototype, reminders are written to a sent log and delivered as in-app
-        notifications.
+        are now. Each send is recorded in the sent log and delivered as an in-app notification.
       </p>
     </GlassPanel>
   );
@@ -578,7 +576,7 @@ function TimelineEmailRow({ email }: { email: TimelineEmail }) {
           </p>
         </div>
         <Badge tone="mint" className="shrink-0">
-          Logged
+          Sent
         </Badge>
       </div>
     </li>
@@ -627,7 +625,7 @@ function PhaseForm({
     toast.success("Phase draft filled. Edit anything you like.");
   };
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (title.trim().length < 3) {
       setError("Give this phase a descriptive title.");
@@ -646,8 +644,8 @@ function PhaseForm({
       notifyOnStart,
     };
     const result = phase
-      ? state.updateTimelinePhase(phase.id, payload)
-      : state.createTimelinePhase(payload);
+      ? await state.updateTimelinePhase(phase.id, payload)
+      : await state.createTimelinePhase(payload);
     if (!result.ok) {
       setError(result.message ?? "Could not save the phase.");
       return;
@@ -656,9 +654,9 @@ function PhaseForm({
     onClose();
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!phase) return;
-    const result = state.deleteTimelinePhase(phase.id);
+    const result = await state.deleteTimelinePhase(phase.id);
     if (!result.ok) {
       setError(result.message ?? "Could not remove the phase.");
       return;
@@ -745,7 +743,7 @@ function PhaseForm({
                     ? "This phase covers today. If it has not been emailed yet, saving sends its reminder."
                     : "This phase starts today or earlier, so saving will email the team now."
                   : "For future phases, you can send the phase email from the timeline when it begins."}{" "}
-                Prototype: logged and delivered in-app, no real email.
+                Teammates receive an email and an in-app notification; each send is recorded in the sent log.
               </p>
             </div>
             <Switch

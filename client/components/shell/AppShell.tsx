@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Lock } from "lucide-react";
-import { toast } from "@/lib/toast";
 import { GlassPanel } from "@/components/glass/glass-panel";
 import { GlassPane } from "@/components/neoteric/glass-pane";
 import { NotificationsSheet } from "@/components/shell/NotificationsSheet";
@@ -23,18 +22,15 @@ import { cn } from "@/lib/utils";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
   const state = useAppStore();
   const user = getUser(state, state.currentUserId) ?? state.users[0];
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
-  const handleReset = () => {
-    state.resetDemo();
+  const handleSignOut = () => {
     setMobileOpen(false);
     setNotificationsOpen(false);
-    router.push("/");
-    toast.success("Workspace cleared. You're back to a fresh, empty workspace.");
+    void state.signOut();
   };
 
   const allowed = isPathAllowed(user.role, pathname);
@@ -50,14 +46,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
 
       <div className="sticky top-3 hidden h-[calc(100vh-1.5rem)] lg:block">
-        <Sidebar onReset={handleReset} />
+        <Sidebar onReset={handleSignOut} />
       </div>
 
       <div className="min-w-0">
         <Topbar
           onOpenMenu={() => setMobileOpen(true)}
           onOpenNotifications={() => setNotificationsOpen(true)}
-          onReset={handleReset}
+          onReset={handleSignOut}
         />
 
         <main
@@ -76,8 +72,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 This page isn&apos;t part of your role.
               </h1>
               <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
-                You&apos;re viewing ERGON as {user.name} ({ROLE_LABELS[user.role]}). This
-                area belongs to another role. Switch persona in the top bar to see this view.
+                You&apos;re signed in as {user.name} ({ROLE_LABELS[user.role]}). This area
+                belongs to another role, so it stays hidden for your account.
               </p>
               <Link href="/" className={cn(buttonVariants({ variant: "primary" }), "mt-6")}>
                 Back to overview
@@ -131,7 +127,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="max-w-[310px] gap-0 p-0">
           <DialogTitle className="sr-only">Navigation</DialogTitle>
-          <Sidebar embedded onNavigate={() => setMobileOpen(false)} onReset={handleReset} />
+          <Sidebar embedded onNavigate={() => setMobileOpen(false)} onReset={handleSignOut} />
         </SheetContent>
       </Dialog>
 

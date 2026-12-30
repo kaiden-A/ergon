@@ -138,9 +138,12 @@ class FakeZitadel:
 
     def __init__(self) -> None:
         self.claims: dict[str, Any] = {}
+        self.userinfo: dict[str, Any] = {}
+        self.userinfo_error: Exception | None = None
         self.token_requests: list[dict[str, Any]] = []
         self.authorize_requests: list[dict[str, Any]] = []
         self.verify_calls: list[dict[str, Any]] = []
+        self.userinfo_requests: list[dict[str, Any]] = []
         self.end_session_calls: list[dict[str, Any]] = []
 
     def authorize_url(self, *, state, nonce, code_challenge, redirect_uri, login_hint=None, prompt=None):
@@ -165,6 +168,12 @@ class FakeZitadel:
     def verify_id_token(self, id_token: str, *, nonce: str):
         self.verify_calls.append({"id_token": id_token, "nonce": nonce})
         return {**self.claims, "nonce": nonce}
+
+    def fetch_userinfo(self, access_token: str) -> dict:
+        self.userinfo_requests.append({"access_token": access_token})
+        if self.userinfo_error is not None:
+            raise self.userinfo_error
+        return dict(self.userinfo)
 
     def end_session_url(self, *, id_token_hint=None, post_logout_redirect_uri=None):
         self.end_session_calls.append(

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.config import get_settings
 from app.models import Session as SessionRow
 from app.models import User
-from app.models.enums import Role
+from app.models.enums import AvatarTone, Role
 from app.services import auth_services, security
 
 settings = get_settings()
@@ -14,6 +14,7 @@ settings = get_settings()
 
 def test_health_and_unauthenticated(client):
     assert client.get("/api/health").json() == {"status": "ok"}
+    assert client.get("/health").json() == {"status": "ok"}
     response = client.get("/api/bootstrap")
     assert response.status_code == 401
     assert response.json() == {"error": "Not signed in."}
@@ -105,6 +106,104 @@ def test_callback_signs_in_first_user_as_lead(idp_client, fake_idp, db: DbSessio
     assert token and session_row is not None
     assert session_row.token_hash == security.hash_token(token)
     assert session_row.token_hash != token  # the raw token is never stored
+
+
+def test_userinfo_not_called_when_id_token_has_profile(idp_client, fake_idp):
+    fake_idp.claims = {"sub": "sub-rich", "email": "rich@example.com", "name": "Rich Claims"}
+    idp_client.get("/api/auth/login")
+    state = fake_idp.authorize_requests[-1]["state"]
+    idp_client.get(f"/api/auth/callback?code=c&state={state}")
+    assert fake_idp.userinfo_requests == []
+    body = idp_client.get("/api/auth/me").json()
+    assert body["name"] == "Rich Claims" and body["email"] == "rich@example.com"
+
+
+def test_callback_enriches_minimal_id_token_from_userinfo(idp_client, fake_idp):
+    """Zitadel may issue an ID token with only the subject; userinfo fills the profile."""
+    fake_idp.claims = {"sub": "sub-minimal"}
+    fake_idp.userinfo = {
+        "sub": "sub-minimal",
+        "name": "Kaiden Aiman",
+        "email": "Kaiden.Aiman@Example.com",
+        "preferred_username": "kaiden",
+    }
+    idp_client.get("/api/auth/login?next=/board")
+    state = fake_idp.authorize_requests[-1]["state"]
+    response = idp_client.get(f"/api/auth/callback?code=c&state={state}")
+    assert response.status_code == 302
+    assert fake_idp.userinfo_requests == [{"access_token": "fake-access"}]
+    body = idp_client.get("/api/auth/me").json()
+    assert body["name"] == "Kaiden Aiman"
+    assert body["email"] == "kaiden.aiman@example.com"
+    assert body["role"] == "lead"
+    assert body["title"] == "Lead Developer"
+
+
+def test_userinfo_name_derivation_fallbacks(idp_client, fake_idp):
+    fake_idp.claims = {"sub": "sub-parts"}
+    fake_idp.userinfo = {"sub": "sub-parts", "given_name": "Aiman", "family_name": "Hakim"}
+    idp_client.get("/api/auth/login")
+    state = fake_idp.authorize_requests[-1]["state"]
+    idp_client.get(f"/api/auth/callback?code=c&state={state}")
+    body = idp_client.get("/api/auth/me").json()
+    assert body["name"] == "Aiman Hakim"
+    assert body["email"] == ""
+
+
+def test_userinfo_with_other_subject_is_ignored(idp_client, fake_idp):
+    fake_idp.claims = {"sub": "sub-real", "email": "real@example.com"}
+    fake_idp.userinfo = {"sub": "sub-someone-else", "name": "Impostor", "email": "other@example.com"}
+    idp_client.get("/api/auth/login")
+    state = fake_idp.authorize_requests[-1]["state"]
+    idp_client.get(f"/api/auth/callback?code=c&state={state}")
+    body = idp_client.get("/api/auth/me").json()
+    assert body["name"] == "real"  # derived from the verified ID token email, not the impostor name
+    assert body["email"] == "real@example.com"
+
+
+def test_userinfo_failure_never_blocks_sign_in(idp_client, fake_idp):
+    import httpx
+
+    fake_idp.claims = {"sub": "sub-down", "email": "dev.one@example.com"}
+    fake_idp.userinfo_error = httpx.ConnectError("userinfo down")
+    idp_client.get("/api/auth/login")
+    state = fake_idp.authorize_requests[-1]["state"]
+    response = idp_client.get(f"/api/auth/callback?code=c&state={state}")
+    assert response.status_code == 302
+    body = idp_client.get("/api/auth/me").json()
+    assert body["name"] == "dev.one"
+    assert body["email"] == "dev.one@example.com"
+
+
+def test_existing_user_profile_is_refreshed_on_next_login(idp_client, fake_idp, db: DbSession):
+    user = User(
+        display_name="User",
+        email=None,
+        role=Role.lead,
+        title="Lead Developer",
+        avatar_tone=AvatarTone.sky,
+        idp_issuer=settings.zitadel_issuer.rstrip("/"),
+        zitadel_sub="sub-391022486969396204",
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    fake_idp.claims = {"sub": "sub-391022486969396204"}
+    fake_idp.userinfo = {
+        "sub": "sub-391022486969396204",
+        "name": "Real Name",
+        "email": "real@example.com",
+    }
+    idp_client.get("/api/auth/login")
+    state = fake_idp.authorize_requests[-1]["state"]
+    idp_client.get(f"/api/auth/callback?code=c&state={state}")
+    db.refresh(user)
+    assert user.display_name == "Real Name"
+    assert user.email == "real@example.com"
+    assert user.role == Role.lead  # the existing role is untouched
+    body = idp_client.get("/api/auth/me").json()
+    assert body["name"] == "Real Name" and body["email"] == "real@example.com"
 
 
 def test_second_user_joins_as_developer(idp_client, fake_idp, make_user):

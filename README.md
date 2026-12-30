@@ -1,6 +1,6 @@
 # ERGON — Define the destination. Own the journey. Deliver together.
 
-An interactive, frontend-only **Next.js mockup** of ERGON: a developer autonomy and execution platform built for student-union developer teams.
+ERGON: a developer autonomy and execution platform for student-union developer teams. Next.js 16 client + FastAPI/PostgreSQL server, signed in through Elysiaa SSO. It was first built as a frontend-only mockup; the client now runs against the API (see [Backend](#backend-fastapi) and [`config.md`](config.md)).
 
 ERGON starts as an **empty workspace with one bootstrap Lead Developer and no teams**. There is no pre-filled team, timeline, sprint, task, plan, person, approval, notification, XP or history. The first step is creating a team; invitations and boards open after that.
 
@@ -8,22 +8,27 @@ ERGON starts as an **empty workspace with one bootstrap Lead Developer and no te
 
 ## Run it
 
-Requires Node.js 20.9+ and npm.
+Requires Node.js 20.9+, npm, Python 3.12+ and `uv`. Fill `server/.env` first (see [`config.md`](config.md)).
 
 ```bash
-npm --prefix client install
-npm run dev
+npm run setup      # first time: installs client + server dependencies
+npm run dev        # starts FastAPI (:8000) and Next.js (:3000) together
 ```
 
-Open [http://localhost:3000](http://localhost:3000). If a tab was already open before this update, refresh it once.
+Open [http://localhost:3000](http://localhost:3000). Signed-out visitors land on `/login` and continue with Elysiaa SSO.
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Start the Next.js dev server |
-| `npm run build` | Production build |
-| `npm run start` | Serve the production build |
-| `npm run lint` | ESLint |
-| `npm run typecheck` | TypeScript, no emit |
+| `npm run dev` | Start FastAPI (`:8000`) and Next.js (`:3000`) together |
+| `npm run dev:api` | FastAPI only (uvicorn `--reload`) |
+| `npm run dev:web` | Next.js only |
+| `npm run setup` | Install client and server dependencies |
+| `npm run build` | Production build (client) |
+| `npm run start` | Serve the production client build |
+| `npm run lint` | ESLint (client) |
+| `npm run typecheck` | TypeScript, no emit (client) |
+| `npm run server:test` | Server pytest against the database in `server/.env` |
+| `npm run server:lint` | Server ruff check |
 | `npm run qa:flow` | First-run journey: create team → invite team → lead creates sprint → task ownership + assignee-only move → plan → lead/supervisor reviews + self-review guard → developer role gates → reset |
 | `npm run qa:teams` | Multi-team journey: Workspace directory, creating a second team, active-team switcher, isolated boards, shared members and persona scoping |
 | `npm run qa:timeline` | Timeline journey: phases, Fill for me, current-phase hero, highlights, phase emails, sent log, role rules and team scoping |
@@ -204,12 +209,14 @@ Last verified in this workspace:
 
 ## Backend (FastAPI)
 
-`server/` now holds the FastAPI + PostgreSQL service for ERGON: Elysiaa SSO (Zitadel OIDC PKCE) sign-in with local roles, server-side sessions, teams, sprints, tasks, blockers, weekly plans and reflections, approvals, retrospectives, timeline phases with real email, XP, badges, streaks and notifications. It is tested (66 tests) and the client is not wired to it yet.
+`server/` holds the FastAPI + PostgreSQL service for ERGON: Elysiaa SSO (Zitadel OIDC PKCE) sign-in with local roles, server-side sessions, teams, sprints, tasks, blockers, weekly plans and reflections, approvals, retrospectives, timeline phases with real email, XP, badges, streaks and notifications. The Next.js client is wired to it: `/api/*` is rewritten to FastAPI, `client/proxy.ts` guards routes, and `client/lib/store.ts` is server-backed.
 
 - Environment and run guide: [`config.md`](config.md)
 - Server rules for agents: [`AGENTS.md`](AGENTS.md)
-- Quick start: copy `server/.env.example` to `server/.env`, fill it in, then run `uv run --directory server alembic upgrade head` and `npm run server:dev` (API on `:8000`).
-- `GET /api/bootstrap` returns the same shape as the client's `AppData` (scoped to the signed-in user's teams), so the next step is the `/api` rewrite, `proxy.ts` and swapping store actions for API calls.
+- Quick start: copy `server/.env.example` to `server/.env`, fill it in, run `npm run setup`, `uv run --directory server alembic upgrade head`, then `npm run dev` (starts API on `:8000` and client on `:3000` together).
+- Open <http://localhost:3000>: signed-out visitors go to `/login` and continue with Elysiaa SSO. The first sign-in to an empty workspace becomes Lead Developer.
+- `GET /api/bootstrap` returns the client's `AppData` shape scoped to the signed-in user's teams; the store refetches it after every mutation.
+- The old Playwright scripts (`npm run qa:*`) still drive the previous localStorage prototype and will need updating to the API-backed flows.
 
 ## Path to production
 

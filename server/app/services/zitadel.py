@@ -108,6 +108,25 @@ class ZitadelClient:
             raise ZitadelError("nonce mismatch")
         return claims
 
+    def fetch_userinfo(self, access_token: str) -> dict:
+        """Standard OIDC userinfo lookup.
+
+        Zitadel can issue an ID token with only the subject in it (depending on
+        the application's ID-token settings). The profile and email claims are
+        then only available from the userinfo endpoint, authorised by the
+        access token from the same token exchange.
+        """
+        endpoint = self.discovery().get("userinfo_endpoint")
+        if not endpoint:
+            raise ZitadelError("discovery document has no userinfo_endpoint")
+        response = self.http.get(endpoint, headers={"Authorization": f"Bearer {access_token}"})
+        if response.status_code >= 400:
+            raise ZitadelError(f"userinfo failed ({response.status_code})")
+        payload = response.json()
+        if not isinstance(payload, dict):
+            raise ZitadelError("userinfo response was not an object")
+        return payload
+
     def end_session_url(
         self, *, id_token_hint: str | None = None, post_logout_redirect_uri: str | None = None
     ) -> str:

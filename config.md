@@ -2,7 +2,7 @@
 
 The FastAPI service lives in `server/`. This file lists every value the server reads, where it comes from, and how to run and verify it.
 
-The client (`client/`) is still the frontend-only mockup: the server is built and tested, but the Next.js app does not call it yet. Nothing in `client/` changed.
+The Next.js client (`client/`) is wired to this API: `/api/*` is rewritten to FastAPI, signed-out visitors land on `/login`, and every workspace mutation goes through the server. The database starts empty: the first person to sign in through Elysiaa SSO becomes the Lead Developer.
 
 ## 1. Give me these values (put them in `server/.env`)
 
@@ -56,30 +56,47 @@ Roles are **not** configured in Zitadel. The first person to sign in to an empty
 
 Email is optional: with no `RESEND_API_KEY`, timeline phase emails and invites are still recorded and logged, just not delivered. When you want real sending, create a Resend API key, verify a sending domain, and fill `RESEND_API_KEY` and `EMAIL_FROM`.
 
-### What the client will need later (not required now)
+### Client configuration (`client/.env.local`)
 
-When the Next.js client is wired to the API it will need one value in `client/.env.local`:
+The client is already wired. Its local env file (copy of `client/.env.example`) holds:
 
 ```env
 API_ORIGIN=http://localhost:8000
+SESSION_COOKIE_NAME=ergon_session
 ```
 
-and `next.config.ts` will rewrite `afterFiles` `/api/:path*` to `${API_ORIGIN}/api/:path*`. Do not add route handlers under `client/app/api/`.
+- `next.config.ts` rewrites `afterFiles` `/api/:path*` to `${API_ORIGIN}/api/:path*`, so the browser only talks to `http://localhost:3000` and the session cookie stays same-origin.
+- `client/proxy.ts` redirects signed-out visitors to `/login?next=...` (UX guard only; FastAPI enforces auth).
+- `SESSION_COOKIE_NAME` in `client/.env.local` must match the cookie name in `server/.env`.
+- Do not add route handlers under `client/app/api/`; they would shadow the FastAPI rewrite.
+
+Run both halves with one command from the repo root:
+
+```powershell
+npm run setup             # first time: installs client + server dependencies
+npm run dev               # FastAPI on :8000 + Next.js on :3000 together
+```
+
+Open <http://localhost:3000> -> redirects to `/login` -> **Continue with Elysiaa SSO**. After the callback you land in the empty workspace as Lead Developer (first sign-in) or as your invited role.
 
 ## 2. Run it
 
-Prerequisites: Python 3.12+ (managed by `uv`), `uv`, and a Neon Postgres database.
+Prerequisites: Node.js 20.9+, npm, Python 3.12+ (managed by `uv`), `uv`, and a Neon Postgres database.
+
+From the repo root:
 
 ```powershell
-cd C:\Users\Kaiden-A\projects\argon\server
-uv sync                              # installs dependencies into server/.venv
-uv run alembic upgrade head          # creates schema "ergon" + 28 tables
-uv run uvicorn app.main:app --reload --port 8000
+npm run setup                        # installs client + server dependencies
+uv run --directory server alembic upgrade head   # creates schema "ergon" + 28 tables (run once)
+npm run dev                          # FastAPI on :8000 + Next.js on :3000 together
 ```
+
+`npm run dev` uses `concurrently` to run `dev:api` (uvicorn `--reload` on `:8000`) and `dev:web` (Next.js on `:3000`). To start just one half, use `npm run dev:api` or `npm run dev:web`.
 
 Then:
 
-- Health: <http://localhost:8000/api/health> returns `{"status": "ok"}` once the database is reachable.
+- App: <http://localhost:3000> (redirects to `/login` until you sign in).
+- Health: <http://localhost:8000/api/health> returns `{"status": "ok"}` once the database is reachable; <http://localhost:3000/api/health> works through the rewrite too.
 - Interactive API docs: <http://localhost:8000/docs>.
 - Login (after the client is wired, or directly): <http://localhost:8000/api/auth/login> redirects to Elysiaa SSO. The session cookie lands on the host you register in `ZITADEL_REDIRECT_URI` (by default the Next origin `:3000`, which forwards `/api/*` to this service).
 

@@ -9,9 +9,9 @@ import {
   Check,
   ChevronDown,
   Download,
+  LogOut,
   Menu,
   Moon,
-  RotateCcw,
   Sun,
   UserRound,
 } from "lucide-react";
@@ -35,7 +35,7 @@ import {
   getUser,
 } from "@/lib/domain";
 import { ROLE_LABELS } from "@/lib/format";
-import { isPathAllowed, navItemForPath } from "@/lib/navigation";
+import { navItemForPath } from "@/lib/navigation";
 import { usePwa } from "@/lib/pwa";
 import { useAppStore } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
@@ -229,7 +229,7 @@ export function Topbar({
             <button
               type="button"
               className="inline-flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 text-left transition-colors hover:bg-tint/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
-              aria-label="Switch persona"
+              aria-label={`Account menu for ${user.name}`}
             >
               <Avatar name={user.name} tone={user.avatarTone} size="sm" />
               <span className="hidden min-w-0 flex-col sm:flex">
@@ -244,35 +244,18 @@ export function Topbar({
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-[280px]">
-            <DropdownMenuLabel>View as</DropdownMenuLabel>
-            {state.users.map((person) => {
-              const current = person.id === user.id;
-              return (
-                <DropdownMenuItem
-                  key={person.id}
-                  onSelect={() => {
-                    state.setCurrentUser(person.id);
-                    if (!isPathAllowed(person.role, pathname)) {
-                      router.push("/");
-                    }
-                  }}
-                  className={cn("py-2", current && "bg-mint/[0.06]")}
-                >
-                  <Avatar name={person.name} tone={person.avatarTone} size="sm" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium leading-tight">
-                      {person.name}
-                    </span>
-                    <span className="mt-0.5 block truncate font-mono text-[9.5px] uppercase tracking-[0.08em] text-faint">
-                      {ROLE_LABELS[person.role]} · {person.title}
-                    </span>
-                  </span>
-                  {current ? (
-                    <Check className="size-3.5 text-mint" aria-hidden="true" />
-                  ) : null}
-                </DropdownMenuItem>
-              );
-            })}
+            <DropdownMenuLabel>Signed in</DropdownMenuLabel>
+            <DropdownMenuItem disabled className="py-2 opacity-100">
+              <Avatar name={user.name} tone={user.avatarTone} size="sm" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium leading-tight text-ink">
+                  {user.name}
+                </span>
+                <span className="mt-0.5 block truncate font-mono text-[9.5px] uppercase tracking-[0.08em] text-faint">
+                  {ROLE_LABELS[user.role]} · {user.email}
+                </span>
+              </span>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={() => {
@@ -282,12 +265,9 @@ export function Topbar({
               <UserRound className="size-4 text-muted" aria-hidden="true" />
               View my profile
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={onReset}
-              className="text-muted"
-            >
-              <RotateCcw className="size-4" aria-hidden="true" />
-              Reset workspace
+            <DropdownMenuItem onSelect={onReset} className="text-muted">
+              <LogOut className="size-4" aria-hidden="true" />
+              Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

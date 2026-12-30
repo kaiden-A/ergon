@@ -83,6 +83,40 @@ def find_member(db: DbSession, *, issuer: str, subject: str) -> User | None:
     return db.scalar(select(User).where(User.idp_issuer == issuer, User.zitadel_sub == subject))
 
 
+def profile_from_claims(claims: dict, userinfo: dict | None = None) -> tuple[str | None, str | None]:
+    """Derives (display name, email) from the ID token claims, enriched by userinfo.
+
+    Zitadel may put only `sub` in the ID token; the profile and email claims then
+    live at the userinfo endpoint. ID token values win when both have a claim.
+    Userinfo is ignored when it names a different subject.
+    """
+    info = dict(userinfo or {})
+    if info and claims.get("sub") and info.get("sub") and str(info["sub"]) != str(claims["sub"]):
+        info = {}
+
+    def first(*keys: str) -> str | None:
+        for source in (claims, info):
+            for key in keys:
+                value = source.get(key)
+                if isinstance(value, str) and value.strip():
+                    return value.strip()
+        return None
+
+    email = first("email")
+    name = first("name")
+    if not name:
+        parts = [first("given_name"), first("family_name")]
+        joined = " ".join(part for part in parts if part)
+        name = joined or None
+    if not name:
+        preferred = first("preferred_username")
+        if preferred and "@" not in preferred:
+            name = preferred
+    if not name and email:
+        name = email.split("@", 1)[0]
+    return name, email
+
+
 def find_or_create_member(
     db: DbSession,
     *,

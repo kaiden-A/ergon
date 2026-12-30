@@ -343,9 +343,9 @@ function NewTeamForm({
     toast.success("Team draft filled. Edit anything you like.");
   };
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const result = state.createTeam({ name, description });
+    const result = await state.createTeam({ name, description });
     if (!result.ok) {
       setError(result.message ?? "Could not create the team.");
       return;

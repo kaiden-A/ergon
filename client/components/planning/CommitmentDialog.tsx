@@ -115,7 +115,7 @@ function CommitmentForm({
     toast.success("Commitment draft filled. Edit anything you like.");
   };
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!title.trim()) {
       setError("Give the commitment a short, clear title.");
@@ -138,7 +138,7 @@ function CommitmentForm({
       }
     }
     if (commitment) {
-      const result = state.updateCommitment(commitment.id, {
+      const result = await state.updateCommitment(commitment.id, {
         title,
         expectedOutcome,
         description,
@@ -155,7 +155,7 @@ function CommitmentForm({
       onClose();
       return;
     }
-    const result = state.addCommitment({
+    const result = await state.addCommitment({
       sprintId,
       weekStart: week.weekStart,
       weekEnd: week.weekEnd,

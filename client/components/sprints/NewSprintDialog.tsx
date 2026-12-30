@@ -251,8 +251,8 @@ function SprintWizardBody({ onDone }: { onDone: () => void }) {
     }
   };
 
-  const submit = () => {
-    const result = state.createSprint({
+  const submit = async () => {
+    const result = await state.createSprint({
       name,
       description,
       startDate,

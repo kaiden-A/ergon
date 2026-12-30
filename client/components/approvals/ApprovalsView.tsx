@@ -629,12 +629,12 @@ function PlanReviewDetail({
   const [error, setError] = useState("");
   const days = Array.from(new Set(commitments.map((item) => item.scheduledDate))).sort();
 
-  const decide = (decision: "approved" | "changes_requested") => {
+  const decide = async (decision: "approved" | "changes_requested") => {
     if (decision === "changes_requested" && !comment.trim()) {
       setError("Add a specific note so the developer knows what to adjust. Kind and clear beats vague.");
       return;
     }
-    const result = state.reviewWeeklyPlan(plan.id, decision, comment);
+    const result = await state.reviewWeeklyPlan(plan.id, decision, comment);
     if (!result.ok) {
       setError(result.message ?? "Could not record the review.");
       return;
@@ -1067,7 +1067,7 @@ function ApprovalDetail({
   const [error, setError] = useState("");
   const history = [...approval.history].sort((a, b) => a.at.localeCompare(b.at));
 
-  const decide = (decision: "approved" | "rejected" | "changes_requested") => {
+  const decide = async (decision: "approved" | "rejected" | "changes_requested") => {
     if (decision !== "approved" && !comment.trim()) {
       setError(
         decision === "rejected"
@@ -1076,7 +1076,7 @@ function ApprovalDetail({
       );
       return;
     }
-    const result = state.decideApproval(approval.id, decision, comment);
+    const result = await state.decideApproval(approval.id, decision, comment);
     if (!result.ok) {
       setError(result.message ?? "Could not record the decision.");
       return;

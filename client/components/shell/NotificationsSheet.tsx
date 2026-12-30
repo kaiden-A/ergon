@@ -113,7 +113,7 @@ export function NotificationsSheet({
         <button
           type="button"
           disabled={unread === 0}
-          onClick={() => state.markAllNotificationsRead()}
+          onClick={() => void state.markAllNotificationsRead()}
           className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-tint/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60 disabled:pointer-events-none disabled:opacity-40"
         >
           <CheckCheck className="size-3.5" aria-hidden="true" />
@@ -141,7 +141,7 @@ export function NotificationsSheet({
                   key={notification.id}
                   type="button"
                   onClick={() => {
-                    state.markNotificationRead(notification.id);
+                    void state.markNotificationRead(notification.id);
                     onOpenChange(false);
                     router.push(notification.href);
                   }}

@@ -643,7 +643,7 @@ function RetroForm({
     toast.success("Retrospective draft filled. Edit anything you like.");
   };
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const whatWorked = toLines(worked);
     const whatDidnt = toLines(didnt);
@@ -655,7 +655,7 @@ function RetroForm({
       setError("Add at least one thing under “What worked” and one under “What didn't”.");
       return;
     }
-    const result = state.startRetrospective({
+    const result = await state.startRetrospective({
       sprintId: sprint.id,
       summary,
       whatWorked,

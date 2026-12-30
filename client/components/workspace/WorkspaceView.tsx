@@ -448,9 +448,9 @@ function TaskStatusMenu({
   onMoved: () => void;
 }) {
   const state = useAppStore();
-  const moveTo = (status: TaskStatus) => {
+  const moveTo = async (status: TaskStatus) => {
     if (status === task.status) return;
-    const result = state.moveTask(task.id, status);
+    const result = await state.moveTask(task.id, status);
     if (!result.ok) {
       toast.error(result.message ?? "Could not move the task.");
       return;

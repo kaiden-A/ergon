@@ -119,7 +119,7 @@ function NewTaskForm({
     toast.success("Task draft filled. Edit anything you like.");
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!sprint) {
       setError("There is no active sprint to add this task to.");
@@ -129,7 +129,7 @@ function NewTaskForm({
       setError("Give the task a clear title.");
       return;
     }
-    const result = state.addTask({
+    const result = await state.addTask({
       title,
       description,
       status,

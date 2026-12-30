@@ -63,6 +63,7 @@ async def service_error(_request: Request, exc: ServiceError) -> JSONResponse:
 
 
 app.include_router(health_router.router)
+app.include_router(health_router.root_router)
 app.include_router(auth_router.router)
 app.include_router(bootstrap_router.router)
 app.include_router(teams_router.router)

@@ -5,13 +5,15 @@ ERGON is a developer autonomy and execution platform for student-union developer
 ## Commands
 
 ```bash
-# client (unchanged mockup)
-npm run dev                      # Next.js dev server, :3000
-npm run lint / typecheck / build
-npm run qa:flow / qa:teams / qa:timeline / qa:autofill / qa:tour / qa:theme
+# repo root
+npm run setup                    # installs client/ + server/ dependencies (once)
+npm run dev                      # concurrently: FastAPI :8000 (reload) + Next.js :3000
+npm run dev:api / dev:web        # just one half
+npm run build / start            # production client build / serve
+npm run lint / typecheck         # client ESLint / TypeScript
+npm run server:test / server:lint
 
 # server (run from server/ or with uv run --directory server)
-uv sync
 uv run alembic upgrade head      # creates schema "ergon" + 28 tables
 uv run uvicorn app.main:app --reload --port 8000
 uv run pytest                    # live Postgres, throwaway schema; needs DATABASE_URL
@@ -51,10 +53,14 @@ uv run python scripts/smoke_session.py mint|clean
 - `tests/helpers.py` has team/sprint/task builders; `bootstrap(client)` returns the snapshot.
 - 66 tests cover auth, teams, sprints, tasks, blockers, planning, reflection/carry-forward, approvals, timeline email, settings, notifications and bootstrap scoping.
 
-## Client invariants (still the mockup)
+## Client invariants (wired to the API)
 
 - Read `client/AGENTS.md` and `client/node_modules/next/dist/docs/` before writing Next code. Next here is 16.5.3.
-- `client/` has no `proxy.ts` and no `/api` rewrite yet; `client/next.config.ts` has only dev indicators and Tailwind rules. Adding the server wiring means: `afterFiles` rewrite `/api/:path*` -> `${API_ORIGIN}/api/:path*`, `proxy.ts` guarding on `ergon_session`, `lib/api-client.ts`, and replacing the Zustand localStorage actions with API calls (bootstrap payload matches the old `AppData` shape, plus `now` and `levels`).
-- There must never be a route handler under `client/app/api/`; it would shadow the rewrite.
-- QA scripts (`client/scripts/qa-*.mjs`) currently drive the localStorage prototype and will need updating after wiring.
+- `client/next.config.ts` rewrites `afterFiles` `/api/:path*` to `${API_ORIGIN}/api/:path*` (`API_ORIGIN` from `client/.env.local`, default `http://localhost:8000`). Never add route handlers under `client/app/api/`; they would shadow the rewrite.
+- `client/proxy.ts` is the route guard (NOT `middleware.ts`). It only checks that the `ergon_session` cookie (`SESSION_COOKIE_NAME`) exists and redirects to `/login?next=...`. Real authorization is server-side. `/login` is the only public page.
+- `client/lib/api-client.ts` is the only fetch layer (`apiFetch`, `apiAction`); a 401 triggers a full navigation to `/login`. `client/app/login/page.tsx` is the Elysiaa SSO entry (GET `/api/auth/login`, POST `/api/auth/signup`).
+- `client/lib/store.ts` is a server-backed Zustand store: `AppProvider` loads `GET /api/bootstrap?teamId=`, every action is async, calls `apiAction` on the matching FastAPI route, then `refresh()`es the snapshot. Nothing is written to localStorage except the theme and the active-team id (`ergon-active-team-v1`).
+- Views call store actions with `await` (`const result = await state.moveTask(...)`). Add new mutations as store actions, not ad-hoc fetch calls in components.
+- Roles are real: `state.currentUserId` is always the signed-in user. There is no "view as" switch and no "reset workspace": the account menu and sidebar offer **Sign out** (`POST /api/auth/logout`, then navigate to `logoutUrl` or `/login`).
+- The old Playwright scripts (`client/scripts/qa-*.mjs`) still target the previous localStorage prototype and must be updated before they can serve as regression checks.
 - Atlas patterns applied: `fullstack-app-core`, `fullstack-folder-structure`, `client-server-boundary`, `auth-session-model`, `family-member-sso`, `sync-sqlalchemy-pg8000-neon`, `live-neon-test-isolation`, `fullstack-app-bootstrap`.
