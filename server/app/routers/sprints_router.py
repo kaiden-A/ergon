@@ -17,7 +17,18 @@ def create_sprint(
     user: User = Depends(require_user),
     db: DbSession = Depends(get_db),
 ) -> dict:
+    """Creates a sprint in payload.projectId, or in the team's first project."""
     return sprint_services.create_sprint(db, user, team_id, payload)
+
+
+@router.post("/projects/{project_id}/sprints")
+def create_sprint_in_project(
+    project_id: str,
+    payload: SprintCreate,
+    user: User = Depends(require_user),
+    db: DbSession = Depends(get_db),
+) -> dict:
+    return sprint_services.create_sprint_in_project(db, user, project_id, payload)
 
 
 @router.put("/sprints/{sprint_id}/intent")

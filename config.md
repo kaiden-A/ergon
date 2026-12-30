@@ -34,6 +34,8 @@ Create one OIDC application for ERGON (Web / PKCE, **no client secret**), then r
 
 Roles are **not** configured in Zitadel. The first person to sign in to an empty workspace becomes the **Lead Developer**; everyone else starts as a Developer. Invited people get a placeholder account that keeps its invited role when they first sign in with that email. A lead can change roles in Settings. The server enforces the same permission map as `client/lib/permissions.ts`.
 
+Profile claims: the server reads `name` / `email` from the ID token, and when Zitadel issues an ID token with only the subject it fills them in from the OIDC `userinfo` endpoint using the access token (best effort; sign-in still succeeds if that call fails).
+
 ### Optional
 
 | Variable | Default | What it does |
@@ -106,7 +108,7 @@ If `DATABASE_URL` is missing the server still starts, but the first database cal
 
 ```powershell
 cd server
-uv run pytest                          # 66 tests against the real database, throwaway schema
+uv run pytest                          # 76 tests against the real database, throwaway schema
 uv run ruff check .                    # lint
 uv run pyright                         # type check
 uv run alembic check                   # models match migrations ("No new upgrade operations detected")
@@ -150,8 +152,9 @@ Base path `/api`. All mutations return the client store's `ActionResult` shape: 
 | Auth | `GET/POST /api/auth/login`, `POST /api/auth/signup`, `GET /api/auth/callback`, `GET/PATCH /api/auth/me`, `PATCH /api/auth/me/notifications`, `POST /api/auth/logout` |
 | Snapshot | `GET /api/bootstrap?teamId=` - the signed-in user's whole `AppData` shape, scoped to accessible teams |
 | Teams | `POST /api/teams`, `PATCH /api/teams/{id}`, `POST /api/teams/{id}/members` (invite), `PATCH /api/users/{id}/role` |
+| Projects | `POST /api/teams/{id}/projects`, `PATCH /api/projects/{id}`, `DELETE /api/projects/{id}` - each team starts with a `General` project; every project owns its own sprints and board |
 | Settings | `PATCH /api/settings/workspace`, `PATCH /api/settings/notification-rules/{id}`, `PATCH /api/settings/xp-rules/{id}` |
-| Sprints | `POST /api/teams/{id}/sprints`, `PUT /api/sprints/{id}/intent`, `POST /api/sprints/{id}/retrospectives` |
+| Sprints | `POST /api/projects/{id}/sprints` (also `POST /api/teams/{id}/sprints` with optional `projectId`, defaulting to the team's first project), `PUT /api/sprints/{id}/intent`, `POST /api/sprints/{id}/retrospectives` |
 | Tasks | `POST /api/tasks`, `PATCH /api/tasks/{id}`, `POST /api/tasks/{id}/move`, `POST /api/tasks/{id}/comments`, `POST /api/tasks/{id}/subtasks`, `PATCH /api/tasks/{id}/subtasks/{sid}`, `POST /api/tasks/{id}/links`, `DELETE /api/tasks/{id}/links/{lid}` |
 | Blockers | `POST /api/blockers`, `POST /api/blockers/{id}/resolve` |
 | Planning | `PUT /api/planning/focus`, `POST/PATCH/DELETE /api/planning/commitments[/{id}]`, `POST /api/planning/plans/{id}/submit`, `POST /api/planning/plans/{id}/review`, `PUT /api/planning/plans/{id}/reflection` |
@@ -162,13 +165,14 @@ Base path `/api`. All mutations return the client store's `ActionResult` shape: 
 Rules carried over from the prototype:
 
 - Leads see every team; supervisors and developers see only teams they belong to. A resource outside your teams is a 404.
+- A team has one or more projects (created by leads). Sprints belong to a project: numbering restarts at `S01` per project, creating a new sprint completes only that project's active sprint, and the Board shows the active project's sprints and tasks. Removing a project with sprints cascades to its boards; the last project of a team cannot be removed.
 - Only the assignee moves a task; a lead may move unassigned work. Nobody reviews their own plan or decides their own approval request.
 - Creating a sprint completes the current active sprint and awards `sprint_finished` XP to contributors. New tasks never start as `done` (they enter `in_review`).
 - XP awards are idempotent (`idempotency_key` unique) and existing ledger rows never change. Badges, streaks and level thresholds follow the prototype.
 - Timeline phase emails are sent to every team member, recorded in `timeline_emails` and `email_log`, and only once per phase automatically (manual send always works).
 - Timestamps are ISO-8601 UTC strings (`...Z`); dates are `YYYY-MM-DD`; optional fields are omitted when empty, matching `client/lib/types.ts`.
 
-Not built yet: background scheduler for reminder rules (rules are stored and editable, nothing sends on a schedule), team deletion/archiving, file uploads, password management, "Fill for me" server drafts (still deterministic client code), MCP endpoint, and the client-side wiring.
+Not built yet: background scheduler for reminder rules (rules are stored and editable, nothing sends on a schedule), team deletion/archiving, file uploads, password management, MCP endpoint, and CSV exports.
 
 ## 4. Troubleshooting
 

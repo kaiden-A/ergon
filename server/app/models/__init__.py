@@ -23,7 +23,7 @@ from .enums import (
 from .gamification import UserAchievement, XpTransaction
 from .planning import Commitment, WeeklyPlan, WeeklyReview
 from .sessions import Session
-from .sprints import Objective, Responsibility, Sprint, SprintIntent
+from .sprints import Objective, Project, Responsibility, Sprint, SprintIntent
 from .tasks import Blocker, Subtask, Task, TaskLink, TaskUpdate
 from .timeline import TimelineEmail, TimelinePhase
 from .users import User, default_notification_prefs, utcnow
@@ -56,6 +56,7 @@ __all__ = [
     "Objective",
     "PlanStatus",
     "Priority",
+    "Project",
     "Responsibility",
     "ResponsibilityOrigin",
     "Retrospective",

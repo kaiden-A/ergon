@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from ..domain.permissions import can
-from ..models import Sprint, Team, TeamMember, User
+from ..models import Project, Sprint, Team, TeamMember, User
 from .errors import ForbiddenError, InvalidError, NotFoundError
 
 
@@ -65,6 +65,13 @@ def require_sprint_access(
     if not can_access_team(db, actor, sprint.team_id):
         raise NotFoundError(not_found)
     return sprint
+
+
+def require_project_access(db: DbSession, actor: User, project_id: str | uuid.UUID) -> Project:
+    project = db.get(Project, as_uuid(project_id, not_found="That project no longer exists."))
+    if project is None or not can_access_team(db, actor, project.team_id):
+        raise NotFoundError("That project no longer exists.")
+    return project
 
 
 def require_member(db: DbSession, actor: User, team_id: uuid.UUID, user_id: uuid.UUID | None) -> None:

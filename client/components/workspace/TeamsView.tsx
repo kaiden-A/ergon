@@ -11,7 +11,6 @@ import {
   Settings2,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
-import { FillForMe } from "@/components/common/FillForMe";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -28,7 +27,6 @@ import {
   getTeamUsers,
   getTeamsForUser,
 } from "@/lib/domain";
-import { suggestTeam } from "@/lib/drafts";
 import { can } from "@/lib/permissions";
 import { useAppStore } from "@/lib/store";
 import type { Sprint, Team } from "@/lib/types";
@@ -329,20 +327,6 @@ function NewTeamForm({
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
 
-  const fillDraft = () => {
-    const suggestion = suggestTeam(state.teams.map((team) => team.name));
-    const needsName = !name.trim();
-    const needsDescription = !description.trim();
-    if (!needsName && !needsDescription) {
-      toast.message("Everything is already filled.");
-      return;
-    }
-    if (needsName) setName(suggestion.name);
-    if (needsDescription) setDescription(suggestion.description);
-    if (error) setError("");
-    toast.success("Team draft filled. Edit anything you like.");
-  };
-
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const result = await state.createTeam({ name, description });
@@ -362,10 +346,6 @@ function NewTeamForm({
         description="Each team has its own people, sprints, board, plans and approvals. The new team becomes active as soon as you create it."
       />
       <form onSubmit={submit} className="mt-5 space-y-4">
-        <FillForMe
-          onFill={fillDraft}
-          description="In a hurry? ERGON can draft a team name and purpose. Your edits stay."
-        />
         <Field label="Team name" htmlFor="new-team-name">
           <Input
             id="new-team-name"

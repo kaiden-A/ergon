@@ -5,10 +5,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from ..config import get_settings
-from ..domain.catalog import AVATAR_CYCLE
+from ..domain.catalog import AVATAR_CYCLE, DEFAULT_PROJECT_NAME
 from ..domain.permissions import ROLE_LABELS
-from ..models import Team, TeamMember, User, WorkspaceSettings, utcnow
-from ..models.enums import ActivityKind, NotificationKind, Role, TeamRole
+from ..models import Project, Team, TeamMember, User, WorkspaceSettings, utcnow
+from ..models.enums import ActivityKind, AvatarTone, NotificationKind, Role, TeamRole
 from ..schemas.teams import InviteCreate
 from ..serializers import action_ok
 from ..utils import local_today
@@ -46,6 +46,16 @@ def create_team(db: DbSession, actor: User, *, name: str, description: str) -> d
     team = Team(name=clean_name, description=description.strip(), created_at=now, updated_at=now)
     db.add(team)
     db.flush()
+    # Every team starts with one project so it has a board immediately.
+    db.add(
+        Project(
+            team_id=team.id,
+            name=DEFAULT_PROJECT_NAME,
+            description="",
+            created_at=now,
+            updated_at=now,
+        )
+    )
     db.add(TeamMember(team_id=team.id, user_id=actor.id, team_role=TeamRole.lead, joined_at=today))
     get_or_create_streak(db, team.id, actor.id)
     add_activity(
@@ -177,7 +187,7 @@ def invite_member(db: DbSession, actor: User, team_id: str, payload: InviteCreat
             email=email,
             role=payload.role,
             title=payload.title.strip() or ROLE_LABELS[payload.role],
-            avatar_tone=AVATAR_CYCLE[user_count % len(AVATAR_CYCLE)],
+            avatar_tone=AvatarTone(AVATAR_CYCLE[user_count % len(AVATAR_CYCLE)]),
             timezone=_workspace_timezone(settings_row),
             notification_prefs={"inApp": True, "emailDigest": False},
             created_at=now,

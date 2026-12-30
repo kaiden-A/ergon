@@ -22,6 +22,18 @@ class SprintCreate(BaseModel):
     endDate: date
     objectives: list[ObjectiveCreate] = Field(default_factory=list)
     assignments: list[AssignmentCreate] = Field(default_factory=list)
+    # Optional on the team route: when omitted the team's first project is used.
+    projectId: str | None = None
+
+
+class ProjectCreate(BaseModel):
+    name: str
+    description: str = ""
+
+
+class ProjectPatch(BaseModel):
+    name: str
+    description: str = ""
 
 
 class MilestoneInput(BaseModel):

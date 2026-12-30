@@ -13,7 +13,6 @@
     "qa:teams": "node scripts/qa-teams.mjs",
     "qa:timeline": "node scripts/qa-timeline.mjs",
     "qa:theme": "node scripts/qa-theme.mjs",
-    "qa:autofill": "node scripts/qa-autofill.mjs",
     "qa:pwa": "node scripts/qa-pwa.mjs"
   },
   "dependencies": {

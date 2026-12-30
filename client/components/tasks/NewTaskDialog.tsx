@@ -4,7 +4,6 @@ import { useState } from "react";
 import { toast } from "@/lib/toast";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FillForMe } from "@/components/common/FillForMe";
 import { Dialog, DialogContent, DialogHeader } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -14,7 +13,6 @@ import {
   getDevelopers,
   getResponsibilitiesForUser,
 } from "@/lib/domain";
-import { suggestTask } from "@/lib/drafts";
 import { isDeveloperRole } from "@/lib/permissions";
 import { PRIORITY_META, TASK_STATUS_META } from "@/lib/format";
 import { useAppStore } from "@/lib/store";
@@ -90,35 +88,6 @@ function NewTaskForm({
     sprint?.id,
   );
 
-  const fillDraft = () => {
-    const suggestion = suggestTask(state);
-    const needsTitle = !title.trim();
-    const needsDescription = !description.trim();
-    const needsAssignee = !assigneeId && Boolean(suggestion.assigneeId);
-    const needsResponsibility = !responsibilityId && Boolean(suggestion.responsibilityId);
-    const needsObjective = !objectiveId && Boolean(suggestion.objectiveId);
-    const needsDueDate = !dueDate && Boolean(suggestion.dueDate);
-    if (
-      !needsTitle &&
-      !needsDescription &&
-      !needsAssignee &&
-      !needsResponsibility &&
-      !needsObjective &&
-      !needsDueDate
-    ) {
-      toast.message("Everything is already filled.");
-      return;
-    }
-    if (needsTitle) setTitle(suggestion.title);
-    if (needsDescription) setDescription(suggestion.description);
-    if (needsAssignee) setAssigneeId(suggestion.assigneeId);
-    if (needsResponsibility) setResponsibilityId(suggestion.responsibilityId);
-    if (needsObjective) setObjectiveId(suggestion.objectiveId);
-    if (needsDueDate) setDueDate(suggestion.dueDate);
-    if (error) setError("");
-    toast.success("Task draft filled. Edit anything you like.");
-  };
-
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!sprint) {
@@ -162,7 +131,6 @@ function NewTaskForm({
         description="A task is the work itself. Link it to a responsibility or commitment when that helps tell the story."
       />
       <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-        <FillForMe onFill={fillDraft} />
         <Field label="Title" htmlFor="new-task-title" error={error || undefined}>
           <Input
             id="new-task-title"

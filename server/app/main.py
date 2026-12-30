@@ -17,6 +17,7 @@ from .routers import (
     health_router,
     notifications_router,
     planning_router,
+    projects_router,
     settings_router,
     sprints_router,
     tasks_router,
@@ -67,6 +68,7 @@ app.include_router(health_router.root_router)
 app.include_router(auth_router.router)
 app.include_router(bootstrap_router.router)
 app.include_router(teams_router.router)
+app.include_router(projects_router.router)
 app.include_router(settings_router.router)
 app.include_router(sprints_router.router)
 app.include_router(tasks_router.router)

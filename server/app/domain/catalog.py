@@ -10,6 +10,10 @@ from typing import Any
 
 from ..models.enums import GoalTone, TaskStatus
 
+# Every team starts with one project so it has a board immediately. Leads can
+# add more projects; each project owns its own sprints and board.
+DEFAULT_PROJECT_NAME = "General"
+
 AVATAR_CYCLE = ["sky", "violet", "rose", "amber", "mint", "coral"]
 GOAL_CYCLE = [GoalTone.mint, GoalTone.sky, GoalTone.violet, GoalTone.amber, GoalTone.coral]
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]

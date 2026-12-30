@@ -8,7 +8,7 @@ from ..domain.catalog import AVATAR_CYCLE
 from ..domain.permissions import ROLE_LABELS
 from ..models import Session as SessionRow
 from ..models import User, WorkspaceSettings
-from ..models.enums import Role
+from ..models.enums import AvatarTone, Role
 from . import security
 from .settings_services import get_or_create_settings
 
@@ -178,7 +178,7 @@ def find_or_create_member(
         display_name=(name or email or "User").strip(),
         role=role,
         title=ROLE_LABELS[role],
-        avatar_tone=AVATAR_CYCLE[user_count % len(AVATAR_CYCLE)],
+        avatar_tone=AvatarTone(AVATAR_CYCLE[user_count % len(AVATAR_CYCLE)]),
         timezone=workspace.workspace.get("timezone", settings.app_timezone),
     )
     db.add(user)

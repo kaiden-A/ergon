@@ -20,13 +20,34 @@ from .enums import GoalTone, ResponsibilityOrigin, SprintStatus, enum_values
 from .users import utcnow
 
 
-class Sprint(Base):
-    __tablename__ = "sprints"
-    __table_args__ = (UniqueConstraint("team_id", "code", name="uq_sprints_team_code"),)
+class Project(Base):
+    """A project inside a team. Each project owns its own sprints and board."""
+
+    __tablename__ = "projects"
+    __table_args__ = (UniqueConstraint("team_id", "name", name="uq_projects_team_name"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     team_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("teams.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class Sprint(Base):
+    __tablename__ = "sprints"
+    __table_args__ = (UniqueConstraint("project_id", "code", name="uq_sprints_project_code"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    team_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("teams.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
     )
     code: Mapped[str] = mapped_column(String(16), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)

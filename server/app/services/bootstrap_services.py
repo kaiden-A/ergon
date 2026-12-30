@@ -25,6 +25,7 @@ from ..models import (
     Commitment,
     Notification,
     Objective,
+    Project,
     Responsibility,
     Retrospective,
     Sprint,
@@ -52,6 +53,7 @@ from ..serializers import (
     blocker_out,
     commitment_out,
     notification_out,
+    project_out,
     responsibility_out,
     retrospective_out,
     settings_out,
@@ -117,6 +119,17 @@ def build_bootstrap(db: DbSession, actor: User, team_id: str | None = None) -> d
             select(User).where(User.id.in_(member_user_ids)).order_by(User.created_at.asc())
         ):
             users_by_id[user.id] = user
+
+    # --- projects ----------------------------------------------------------
+    projects: list[Project] = []
+    if team_ids:
+        projects = list(
+            db.scalars(
+                select(Project)
+                .where(Project.team_id.in_(team_ids))
+                .order_by(Project.created_at.asc(), Project.name.asc())
+            )
+        )
 
     # --- sprints and their children ---------------------------------------
     sprints: list[Sprint] = []
@@ -316,6 +329,7 @@ def build_bootstrap(db: DbSession, actor: User, team_id: str | None = None) -> d
         "activeTeamId": str(active_team_id) if active_team_id is not None else None,
         "users": [user_out(user) for user in sorted(users_by_id.values(), key=lambda item: item.created_at)],
         "teamMembers": [team_member_out(member) for member in team_members],
+        "projects": [project_out(project) for project in projects],
         "sprints": [sprint_out(sprint, objectives_by_sprint.get(sprint.id, [])) for sprint in sprints],
         "responsibilities": [responsibility_out(item) for item in responsibilities],
         "sprintIntents": [sprint_intent_out(item) for item in sprint_intents],

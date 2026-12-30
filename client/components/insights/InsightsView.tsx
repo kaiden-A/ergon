@@ -10,7 +10,6 @@ import {
   Target,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
-import { FillForMe } from "@/components/common/FillForMe";
 import { ParticipationList } from "@/components/common/ParticipationList";
 import { ReviewOutcomePill } from "@/components/common/Meta";
 import { Avatar } from "@/components/ui/avatar";
@@ -42,7 +41,6 @@ import {
   getUnfinishedCommitments,
   getUser,
 } from "@/lib/domain";
-import { suggestRetro } from "@/lib/drafts";
 import {
   dateOnly,
   dayDiff,
@@ -625,24 +623,6 @@ function RetroForm({
       .map((line) => line.replace(/^[-•]\s*/, "").trim())
       .filter(Boolean);
 
-  const fillDraft = () => {
-    const draft = suggestRetro(sprint);
-    const needsSummary = !summary.trim();
-    const needsWorked = !worked.trim();
-    const needsDidnt = !didnt.trim();
-    const needsExperiments = !experiments.trim();
-    if (!needsSummary && !needsWorked && !needsDidnt && !needsExperiments) {
-      toast.message("Everything is already filled.");
-      return;
-    }
-    if (needsSummary) setSummary(draft.summary);
-    if (needsWorked) setWorked(draft.worked);
-    if (needsDidnt) setDidnt(draft.didnt);
-    if (needsExperiments) setExperiments(draft.experiments);
-    if (error) setError("");
-    toast.success("Retrospective draft filled. Edit anything you like.");
-  };
-
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const whatWorked = toLines(worked);
@@ -681,7 +661,6 @@ function RetroForm({
       </div>
 
       <form onSubmit={submit} className="max-h-[68vh] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
-        <FillForMe onFill={fillDraft} />
         <div>
           <label htmlFor="retro-summary" className="text-xs font-medium text-ink">
             How did this sprint feel from your side?

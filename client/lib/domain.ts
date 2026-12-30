@@ -8,6 +8,7 @@ import type {
   Commitment,
   Objective,
   PlanStatus,
+  Project,
   Responsibility,
   ReviewOutcome,
   Role,
@@ -71,6 +72,27 @@ export function getTeamSprintIds(state: AppData, teamId?: string | null): Set<st
   return new Set(getTeamSprints(state, teamId).map((sprint) => sprint.id));
 }
 
+/** Projects of a team (defaults to the active team), in creation order. */
+export function getProjectsForTeam(state: AppData, teamId?: string | null): Project[] {
+  const resolvedTeamId = teamId ?? state.activeTeamId ?? state.teams[0]?.id;
+  if (!resolvedTeamId) return [];
+  return state.projects.filter((project) => project.teamId === resolvedTeamId);
+}
+
+/** The project whose board is showing. Falls back to the team's first project. */
+export function getActiveProject(
+  state: AppData & { activeProjectId?: string | null },
+): Project | undefined {
+  const projects = getProjectsForTeam(state);
+  return projects.find((project) => project.id === state.activeProjectId) ?? projects[0];
+}
+
+/** Sprints belonging to one project: its own board and its own S01, S02… numbering. */
+export function getProjectSprints(state: AppData, projectId: string | undefined): Sprint[] {
+  if (!projectId) return [];
+  return state.sprints.filter((sprint) => sprint.projectId === projectId);
+}
+
 export function getTeamsForUser(state: AppData, userId = state.currentUserId): Team[] {
   const user = getUser(state, userId);
   if (user?.role === "lead") return state.teams;
@@ -83,6 +105,12 @@ export function getTeamsForUser(state: AppData, userId = state.currentUserId): T
 }
 
 export function getActiveSprint(state: AppData): Sprint | undefined {
+  // The active sprint belongs to the active project's board.
+  const project = getActiveProject(state);
+  if (project) {
+    const projectSprints = getProjectSprints(state, project.id);
+    return projectSprints.find((sprint) => sprint.status === "active") ?? projectSprints[0];
+  }
   const teamSprints = getTeamSprints(state);
   return (
     teamSprints.find((sprint) => sprint.status === "active") ??

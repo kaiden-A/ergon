@@ -32,6 +32,7 @@ def test_empty_workspace_bootstrap(client, make_user, sign_in):
     assert snapshot["users"][0]["role"] == "lead"
     for key in (
         "teamMembers",
+        "projects",
         "sprints",
         "responsibilities",
         "sprintIntents",

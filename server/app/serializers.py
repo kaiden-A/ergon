@@ -16,6 +16,7 @@ from .models import (
     EmailLog,
     Notification,
     Objective,
+    Project,
     Responsibility,
     Retrospective,
     Sprint,
@@ -110,10 +111,22 @@ def objective_out(objective: Objective) -> dict[str, Any]:
     return data
 
 
+def project_out(project: Project) -> dict[str, Any]:
+    return {
+        "id": str(project.id),
+        "teamId": str(project.team_id),
+        "name": project.name,
+        "description": project.description,
+        "createdAt": iso(project.created_at),
+        "updatedAt": iso(project.updated_at),
+    }
+
+
 def sprint_out(sprint: Sprint, objectives: list[Objective]) -> dict[str, Any]:
     return {
         "id": str(sprint.id),
         "teamId": str(sprint.team_id),
+        "projectId": str(sprint.project_id),
         "code": sprint.code,
         "name": sprint.name,
         "description": sprint.description,

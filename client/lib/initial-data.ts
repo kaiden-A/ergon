@@ -247,6 +247,7 @@ export function createEmptyData(): AppData {
     currentUserId: leadUser.id,
     teams: [],
     activeTeamId: null,
+    projects: [],
     users: [{ ...leadUser, notificationPrefs: { ...leadUser.notificationPrefs } }],
     teamMembers: [],
     sprints: [],

@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PriorityBadge, ResponsibilityChip } from "@/components/common/Meta";
+import { ProjectSwitcher } from "@/components/projects/ProjectSwitcher";
 import { NewSprintDialog } from "@/components/sprints/NewSprintDialog";
 import { NewTaskDialog } from "@/components/tasks/NewTaskDialog";
 import { TaskDetailSheet } from "@/components/tasks/TaskDetailSheet";
@@ -50,14 +51,15 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/input";
 import {
   canMoveTask,
+  getActiveProject,
   getActiveSprint,
   getActiveTeam,
   getCurrentUser,
   getDevelopers,
   getObjectiveRows,
   getOpenBlockersForTask,
+  getProjectSprints,
   getSprintDaysLeft,
-  getTeamSprints,
   getUser,
   getUserName,
 } from "@/lib/domain";
@@ -91,20 +93,25 @@ export function BoardView() {
   const searchParams = useSearchParams();
   const actor = getCurrentUser(state);
   const activeTeam = getActiveTeam(state);
-  const teamSprints = useMemo(() => getTeamSprints(state), [state]);
+  const activeProject = getActiveProject(state);
+  // The board shows the active project's sprints only.
+  const projectSprints = useMemo(
+    () => getProjectSprints(state, activeProject?.id),
+    [state, activeProject?.id],
+  );
   const activeSprint = getActiveSprint(state);
   const sprintsSorted = useMemo(
     () =>
-      [...teamSprints].sort((a, b) => {
+      [...projectSprints].sort((a, b) => {
         if (a.status === "active") return -1;
         if (b.status === "active") return 1;
         return b.startDate.localeCompare(a.startDate);
       }),
-    [teamSprints],
+    [projectSprints],
   );
   const sprintParam = searchParams.get("sprint");
   const selectedSprint =
-    teamSprints.find((sprint) => sprint.id === sprintParam) ?? activeSprint;
+    projectSprints.find((sprint) => sprint.id === sprintParam) ?? activeSprint;
   const developers = useMemo(() => getDevelopers(state), [state]);
 
   const [assigneeFilter, setAssigneeFilter] = useState("all");
@@ -306,11 +313,15 @@ export function BoardView() {
     return (
       <>
         <PageHeader
-          eyebrow={activeTeam ? `Sprint board · ${activeTeam.name}` : "Sprint board"}
+          eyebrow={
+            activeTeam
+              ? `Sprint board · ${activeTeam.name}${activeProject ? ` · ${activeProject.name}` : ""}`
+              : "Sprint board"
+          }
           title="Define the destination."
           description={
             activeTeam
-              ? "There's no sprint yet. Create the first one for this team, assign responsibilities, and let the team shape the journey."
+              ? `There's no sprint in ${activeProject ? activeProject.name : "this project"} yet. Create the first one, assign responsibilities, and let the team shape the journey.`
               : "There's no team yet. Create a team in Workspace before creating its first sprint."
           }
           actions={
@@ -322,6 +333,13 @@ export function BoardView() {
             ) : undefined
           }
         />
+        {activeTeam ? (
+          <GlassPanel as="section" className="mb-4 p-3" aria-label="Project controls">
+            <ProjectSwitcher
+              onChanged={() => updateParams({ newSprint: null, task: null, sprint: null })}
+            />
+          </GlassPanel>
+        ) : null}
         <GlassPanel className="">
           <EmptyState
             icon={CalendarDays}
@@ -352,7 +370,7 @@ export function BoardView() {
   return (
     <>
       <PageHeader
-        eyebrow={`${activeTeam?.name ?? "No team"} · ${selectedSprint.code} · ${formatDateRange(selectedSprint.startDate, selectedSprint.endDate)}${isCompleted ? " · Completed" : daysLeft === 0 ? " · Closes today" : ` · ${daysLeft} days left`}`}
+        eyebrow={`${activeTeam?.name ?? "No team"}${activeProject ? ` · ${activeProject.name}` : ""} · ${selectedSprint.code} · ${formatDateRange(selectedSprint.startDate, selectedSprint.endDate)}${isCompleted ? " · Completed" : daysLeft === 0 ? " · Closes today" : ` · ${daysLeft} days left`}`}
         title="Board"
         description={
           isCompleted
@@ -402,6 +420,9 @@ export function BoardView() {
 
       <GlassPanel as="section" className="p-3" aria-label="Board controls">
         <div className="flex flex-wrap items-center gap-2">
+          <ProjectSwitcher
+            onChanged={() => updateParams({ sprint: null, task: null, newSprint: null })}
+          />
           <div className="relative min-w-[150px] flex-1 sm:w-56 sm:flex-none">
             <label htmlFor="board-search" className="sr-only">
               Search tasks

@@ -20,7 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
-import { FillForMe } from "@/components/common/FillForMe";
+import { ProjectsPanel } from "@/components/projects/ProjectsPanel";
 import { InstallActionButton, InstallGuide } from "@/components/pwa/InstallGuide";
 import { BrandMark } from "@/components/shell/Brand";
 import { Avatar } from "@/components/ui/avatar";
@@ -44,7 +44,6 @@ import {
   getSupervisors,
   getTeamUsers,
 } from "@/lib/domain";
-import { suggestInvite, suggestTeam } from "@/lib/drafts";
 import {
   ROLE_DESCRIPTIONS,
   ROLE_LABELS,
@@ -687,20 +686,6 @@ function TeamTab() {
   const supervisors = getSupervisors(state);
   const leadDevelopers = getLeadDevelopers(state);
 
-  const fillTeamDraft = () => {
-    const suggestion = suggestTeam(state.teams.map((team) => team.name));
-    const needsName = !name.trim();
-    const needsDescription = !description.trim();
-    if (!needsName && !needsDescription) {
-      toast.message("Everything is already filled.");
-      return;
-    }
-    if (needsName) setName(suggestion.name);
-    if (needsDescription) setDescription(suggestion.description);
-    if (teamError) setTeamError("");
-    toast.success("Team draft filled. Edit anything you like.");
-  };
-
   const saveTeam = async (event: React.FormEvent) => {
     event.preventDefault();
     const result = hasTeam
@@ -741,10 +726,6 @@ function TeamTab() {
             invitations open as soon as the team exists.
           </p>
           <form onSubmit={saveTeam} className="mt-5 space-y-4">
-            <FillForMe
-              onFill={fillTeamDraft}
-              description="In a hurry? ERGON can draft a team name and purpose. Your edits stay."
-            />
             <Field label="Team name" htmlFor="team-name">
               <Input
                 id="team-name"
@@ -814,10 +795,6 @@ function TeamTab() {
           it on day one.
         </p>
         <form onSubmit={saveTeam} className="mt-5 space-y-4">
-          <FillForMe
-            onFill={fillTeamDraft}
-            description="In a hurry? ERGON can fill empty team details. Your edits stay."
-          />
           <Field label="Team name" htmlFor="team-name">
             <Input
               id="team-name"
@@ -947,6 +924,8 @@ function TeamTab() {
         </p>
       </GlassPanel>
 
+      <ProjectsPanel />
+
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
         <DialogContent className="max-w-lg">
           <InviteForm
@@ -982,22 +961,6 @@ function InviteForm({
   const [role, setRole] = useState<Role>("developer");
   const [error, setError] = useState("");
 
-  const fillDraft = () => {
-    const suggestion = suggestInvite(state, role);
-    const needsName = !name.trim();
-    const needsEmail = !email.trim();
-    const needsTitle = !title.trim();
-    if (!needsName && !needsEmail && !needsTitle) {
-      toast.message("Everything is already filled.");
-      return;
-    }
-    if (needsName) setName(suggestion.name);
-    if (needsEmail) setEmail(suggestion.email);
-    if (needsTitle) setTitle(suggestion.title);
-    if (error) setError("");
-    toast.success("Invite draft filled. Edit anything you like.");
-  };
-
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const result = await state.inviteMember({ name, email, title, role });
@@ -1017,10 +980,6 @@ function InviteForm({
         description="They will appear in the team directory and can be assigned responsibilities immediately. We'll email them an invite to sign in with Elysiaa SSO."
       />
       <form onSubmit={submit} className="mt-5 space-y-4">
-        <FillForMe
-          onFill={fillDraft}
-          description="Pick a role, then let ERGON fill the empty boxes."
-        />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Full name" htmlFor="invite-name">
             <Input

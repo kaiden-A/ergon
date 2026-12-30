@@ -8,6 +8,7 @@ from ..domain.permissions import can, is_developer_role
 from ..models import (
     Commitment,
     Objective,
+    Project,
     Responsibility,
     Retrospective,
     Sprint,
@@ -30,12 +31,13 @@ from ..serializers import action_ok
 from ..utils import iso_date
 from .access import (
     require_permission,
+    require_project_access,
     require_sprint_access,
     require_team_access,
     team_member_ids,
 )
 from .activity_services import add_activity, add_notification
-from .errors import ForbiddenError, InvalidError
+from .errors import ForbiddenError, InvalidError, NotFoundError
 from .gamification_services import (
     award_xp,
     evaluate_achievements,
@@ -44,9 +46,40 @@ from .gamification_services import (
 from .settings_services import get_or_create_settings
 
 
+def _first_project(db: DbSession, team_id: uuid.UUID) -> Project | None:
+    return db.scalar(
+        select(Project)
+        .where(Project.team_id == team_id)
+        .order_by(Project.created_at.asc(), Project.name.asc())
+        .limit(1)
+    )
+
+
 def create_sprint(db: DbSession, actor: User, team_id: str, payload: SprintCreate) -> dict:
+    """Team route: the project comes from payload.projectId, else the team's first project."""
     team: Team = require_team_access(db, actor, team_id)
     require_permission(actor, "manage_sprints", "Only a lead developer can create a sprint.")
+    if payload.projectId:
+        project = require_project_access(db, actor, payload.projectId)
+        if project.team_id != team.id:
+            raise InvalidError("That project is not part of this team.")
+    else:
+        project = _first_project(db, team.id)
+        if project is None:
+            raise InvalidError("Create a project before creating a sprint.")
+    return _create_sprint(db, actor, team, project, payload)
+
+
+def create_sprint_in_project(db: DbSession, actor: User, project_id: str, payload: SprintCreate) -> dict:
+    project = require_project_access(db, actor, project_id)
+    team = db.get(Team, project.team_id)
+    if team is None:
+        raise NotFoundError("That project no longer exists.")
+    require_permission(actor, "manage_sprints", "Only a lead developer can create a sprint.")
+    return _create_sprint(db, actor, team, project, payload)
+
+
+def _create_sprint(db: DbSession, actor: User, team: Team, project: Project, payload: SprintCreate) -> dict:
     member_ids = team_member_ids(db, team.id)
 
     name = payload.name.strip()
@@ -77,14 +110,15 @@ def create_sprint(db: DbSession, actor: User, team_id: str, payload: SprintCreat
 
     now = utcnow()
     settings_row = get_or_create_settings(db)
-    team_sprints = list(
+    # Sprints belong to a project: numbering and the active sprint are per project.
+    project_sprints = list(
         db.scalars(
             select(Sprint)
-            .where(Sprint.team_id == team.id)
+            .where(Sprint.project_id == project.id)
             .order_by(Sprint.created_at.asc(), Sprint.code.asc())
         )
     )
-    old_active = next((sprint for sprint in team_sprints if sprint.status == SprintStatus.active), None)
+    old_active = next((sprint for sprint in project_sprints if sprint.status == SprintStatus.active), None)
     if old_active is not None:
         old_active.status = SprintStatus.completed
         for developer in team_developers(db, team.id):
@@ -111,10 +145,11 @@ def create_sprint(db: DbSession, actor: User, team_id: str, payload: SprintCreat
             )
             evaluate_achievements(db, team_id=team.id, user_id=developer.id, at=now)
 
-    sprint_number = len(team_sprints) + 1
+    sprint_number = len(project_sprints) + 1
     code = f"S{sprint_number:02d}"
     sprint = Sprint(
         team_id=team.id,
+        project_id=project.id,
         code=code,
         name=name,
         description=payload.description.strip(),

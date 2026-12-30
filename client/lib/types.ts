@@ -83,6 +83,16 @@ export interface Team {
   description: string;
 }
 
+/** A project inside a team. Each project owns its own sprints and board. */
+export interface Project {
+  id: string;
+  teamId: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TeamMember {
   id: string;
   teamId: string;
@@ -127,6 +137,7 @@ export interface Objective {
 export interface Sprint {
   id: string;
   teamId: string;
+  projectId: string;
   code: string;
   name: string;
   description: string;
@@ -472,6 +483,7 @@ export interface AppData {
   currentUserId: string;
   teams: Team[];
   activeTeamId: string | null;
+  projects: Project[];
   users: User[];
   teamMembers: TeamMember[];
   sprints: Sprint[];

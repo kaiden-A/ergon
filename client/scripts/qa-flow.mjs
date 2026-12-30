@@ -342,8 +342,8 @@ ok(
 await page.getByRole("button", { name: "Add commitment" }).first().click();
 dialog = page.getByRole("dialog");
 await dialog.waitFor({ state: "visible" });
-await dialog.getByRole("button", { name: "Fill for me" }).click();
-await page.waitForTimeout(300);
+await dialog.getByLabel("Commitment").fill("Ship the onboarding flow");
+await dialog.getByLabel("Expected outcome").fill("A new teammate can join and pick up their first task.");
 await dialog.getByRole("button", { name: "Add commitment" }).click();
 await dialog.waitFor({ state: "detached" });
 await page.waitForTimeout(400);

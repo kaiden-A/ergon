@@ -4,7 +4,6 @@ import { useState } from "react";
 import { toast } from "@/lib/toast";
 import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FillForMe } from "@/components/common/FillForMe";
 import {
   Dialog,
   DialogContent,
@@ -16,7 +15,6 @@ import {
   getCurrentUser,
   getUserName,
 } from "@/lib/domain";
-import { suggestApprovalRequest } from "@/lib/drafts";
 import {
   APPROVAL_KIND_LABELS,
   TASK_STATUS_META,
@@ -104,35 +102,6 @@ function ApprovalRequestForm({
   const [relatedTaskId, setRelatedTaskId] = useState(defaultRelatedTaskId);
   const [error, setError] = useState("");
 
-  const fillDraft = () => {
-    const suggestion = suggestApprovalRequest(sourceTask);
-    const needsTitle = !title.trim();
-    const needsDescription = !description.trim();
-    const needsReason = !reason.trim();
-    const needsImpact = !impact.trim();
-    const needsEffort = !effort.trim();
-    const needsTask = !relatedTaskId && Boolean(suggestion.relatedTaskId);
-    if (
-      !needsTitle &&
-      !needsDescription &&
-      !needsReason &&
-      !needsImpact &&
-      !needsEffort &&
-      !needsTask
-    ) {
-      toast.message("Everything is already filled.");
-      return;
-    }
-    if (needsTitle) setTitle(suggestion.title);
-    if (needsDescription) setDescription(suggestion.description);
-    if (needsReason) setReason(suggestion.reason);
-    if (needsImpact) setImpact(suggestion.impact);
-    if (needsEffort) setEffort(suggestion.effort);
-    if (needsTask) setRelatedTaskId(suggestion.relatedTaskId);
-    if (error) setError("");
-    toast.success("Request draft filled. Edit anything you like.");
-  };
-
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!sprint) {
@@ -185,7 +154,6 @@ function ApprovalRequestForm({
       </div>
 
       <form onSubmit={submit} className="max-h-[68vh] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
-        <FillForMe onFill={fillDraft} />
         {prefillApproval ? (
           <div className="rounded-xl border border-amber/20 bg-amber/[0.05] px-3.5 py-3 text-xs leading-relaxed text-muted">
             <span className="font-medium text-ink">Previous feedback is preserved in history.</span>{" "}

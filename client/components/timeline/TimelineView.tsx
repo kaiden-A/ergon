@@ -15,7 +15,6 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
-import { FillForMe } from "@/components/common/FillForMe";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -35,7 +34,6 @@ import {
   getTimelinePhaseStatus,
   getTimelinePhases,
 } from "@/lib/domain";
-import { suggestTimelinePhase, type TimelinePhaseDraft } from "@/lib/drafts";
 import {
   addDaysISO,
   dateOnly,
@@ -611,20 +609,6 @@ function PhaseForm({
   const [notifyOnStart, setNotifyOnStart] = useState(phase?.notifyOnStart ?? true);
   const [error, setError] = useState("");
 
-  const fillDraft = () => {
-    const suggestion: TimelinePhaseDraft = suggestTimelinePhase(state, teamId);
-    const needsTitle = !title.trim();
-    const needsDescription = !description.trim();
-    if (!needsTitle && !needsDescription) {
-      toast.message("Everything is already filled.");
-      return;
-    }
-    if (needsTitle) setTitle(suggestion.title);
-    if (needsDescription) setDescription(suggestion.description);
-    if (error) setError("");
-    toast.success("Phase draft filled. Edit anything you like.");
-  };
-
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (title.trim().length < 3) {
@@ -675,10 +659,6 @@ function PhaseForm({
         description="Use a clear outcome and honest dates. The whole team will see this timeline."
       />
       <form onSubmit={submit} className="mt-5 space-y-4">
-        <FillForMe
-          onFill={fillDraft}
-          description="In a hurry? ERGON can draft the next roadmap phase for you. Your edits stay."
-        />
         <Field label="Phase title" htmlFor="phase-title">
           <Input
             id="phase-title"

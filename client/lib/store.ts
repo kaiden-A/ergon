@@ -171,6 +171,27 @@ function saveActiveTeamId(teamId: string | null): void {
   }
 }
 
+const ACTIVE_PROJECT_KEY = "ergon-active-project-v1";
+
+function readActiveProjectId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(ACTIVE_PROJECT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveActiveProjectId(projectId: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (projectId) window.localStorage.setItem(ACTIVE_PROJECT_KEY, projectId);
+    else window.localStorage.removeItem(ACTIVE_PROJECT_KEY);
+  } catch {
+    // Storage can be unavailable; the active project still lives in memory.
+  }
+}
+
 /** Server timestamps are ISO UTC; the UI's date helpers expect local wall time. */
 export function toLocalDateTime(iso: string): string {
   const date = new Date(iso);
@@ -198,6 +219,7 @@ function blankData(): AppData {
     currentUserId: "",
     teams: [],
     activeTeamId: null,
+    projects: [],
     users: [],
     teamMembers: [],
     sprints: [],
@@ -239,6 +261,9 @@ export interface AppStore extends AppData {
   /** Ends the local session and the Elysiaa SSO session, then returns to /login. */
   signOut: () => Promise<void>;
   setActiveTeam: (teamId: string) => void;
+  /** Active project whose board the Board page shows. */
+  activeProjectId: string | null;
+  setActiveProject: (projectId: string) => void;
 
   markNotificationRead: (id: string) => Promise<ActionResult>;
   markAllNotificationsRead: () => Promise<ActionResult>;
@@ -317,6 +342,12 @@ export interface AppStore extends AppData {
   ) => Promise<ActionResult>;
   createTeam: (input: { name: string; description: string }) => Promise<ActionResultWithId>;
   updateTeam: (patch: { name: string; description: string }) => Promise<ActionResult>;
+  createProject: (input: { name: string; description: string }) => Promise<ActionResultWithId>;
+  updateProject: (
+    projectId: string,
+    patch: { name: string; description: string },
+  ) => Promise<ActionResult>;
+  deleteProject: (projectId: string) => Promise<ActionResult>;
   updateMemberRole: (userId: string, role: Role) => Promise<ActionResult>;
   inviteMember: (input: InviteMemberInput) => Promise<ActionResultWithId>;
 }
@@ -347,6 +378,7 @@ export const useAppStore = create<AppStore>()((set, get) => ({
   ...blankData(),
   hydrated: false,
   serverReachable: false,
+  activeProjectId: null,
 
   setHydrated: (value) => set({ hydrated: value }),
 
@@ -360,9 +392,28 @@ export const useAppStore = create<AppStore>()((set, get) => ({
       (saved && accessible.has(saved) ? saved : null) ??
       (data.activeTeamId && accessible.has(data.activeTeamId) ? data.activeTeamId : null);
     if (nextActive) saveActiveTeamId(nextActive);
+
+    // The active project always belongs to the active team; fall back to its
+    // first project (server sorts projects oldest first).
+    const teamProjects = data.projects.filter((project) => project.teamId === nextActive);
+    const currentProject = get().activeProjectId;
+    const savedProject = readActiveProjectId();
+    const nextProject =
+      (currentProject && teamProjects.some((project) => project.id === currentProject)
+        ? currentProject
+        : null) ??
+      (savedProject && teamProjects.some((project) => project.id === savedProject)
+        ? savedProject
+        : null) ??
+      teamProjects[0]?.id ??
+      null;
+    if (nextProject) saveActiveProjectId(nextProject);
+    else saveActiveProjectId(null);
+
     set({
       ...data,
       activeTeamId: nextActive,
+      activeProjectId: nextProject,
       demoNow: toLocalDateTime(now),
       hydrated: true,
       serverReachable: true,
@@ -390,10 +441,12 @@ export const useAppStore = create<AppStore>()((set, get) => ({
         redirectOn401: false,
       });
       saveActiveTeamId(null);
+      saveActiveProjectId(null);
       // Full-page navigation on purpose: /login or the Elysiaa SSO end-session URL.
       window.location.assign(response.logoutUrl ?? "/login");
     } catch {
       saveActiveTeamId(null);
+      saveActiveProjectId(null);
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/login");
     }
@@ -401,8 +454,20 @@ export const useAppStore = create<AppStore>()((set, get) => ({
 
   setActiveTeam: (teamId) => {
     if (!get().teams.some((team) => team.id === teamId)) return;
-    set({ activeTeamId: teamId });
+    const teamProjects = get().projects.filter((project) => project.teamId === teamId);
+    const savedProject = readActiveProjectId();
+    const nextProject =
+      teamProjects.find((project) => project.id === savedProject) ?? teamProjects[0] ?? null;
+    set({ activeTeamId: teamId, activeProjectId: nextProject?.id ?? null });
     saveActiveTeamId(teamId);
+    saveActiveProjectId(nextProject?.id ?? null);
+  },
+
+  setActiveProject: (projectId) => {
+    const project = get().projects.find((item) => item.id === projectId);
+    if (!project || project.teamId !== get().activeTeamId) return;
+    set({ activeProjectId: projectId });
+    saveActiveProjectId(projectId);
   },
 
   // -------------------------------------------------------------------------
@@ -474,14 +539,14 @@ export const useAppStore = create<AppStore>()((set, get) => ({
     mutate(`/api/approvals/${approvalId}/decide`, "POST", { decision, comment }),
 
   createSprint: (input) => {
-    const teamId = get().activeTeamId;
-    if (!teamId) {
+    const projectId = get().activeProjectId;
+    if (!projectId) {
       return Promise.resolve({
         ok: false,
-        message: "Create a team first.",
+        message: "Create a project first.",
       } satisfies ActionResultWithId);
     }
-    return mutate<ActionResultWithId>(teamPath("/sprints", teamId), "POST", input);
+    return mutate<ActionResultWithId>(`/api/projects/${projectId}/sprints`, "POST", input);
   },
 
   startRetrospective: (input) =>
@@ -535,9 +600,11 @@ export const useAppStore = create<AppStore>()((set, get) => ({
       input,
       (result) => {
         // A newly created team becomes the active one, like the old store did.
+        // Its first project ("General") is picked up by the refresh below.
         if (result.id) {
-          set({ activeTeamId: result.id });
+          set({ activeTeamId: result.id, activeProjectId: null });
           saveActiveTeamId(result.id);
+          saveActiveProjectId(null);
         }
       },
     ),
@@ -549,6 +616,33 @@ export const useAppStore = create<AppStore>()((set, get) => ({
     }
     return mutate(`/api/teams/${teamId}`, "PATCH", patch);
   },
+
+  createProject: (input) => {
+    const teamId = get().activeTeamId;
+    if (!teamId) {
+      return Promise.resolve({
+        ok: false,
+        message: "Create a team first.",
+      } satisfies ActionResultWithId);
+    }
+    return mutate<ActionResultWithId>(
+      `/api/teams/${teamId}/projects`,
+      "POST",
+      input,
+      (result) => {
+        // A newly created project becomes the active board.
+        if (result.id) {
+          set({ activeProjectId: result.id });
+          saveActiveProjectId(result.id);
+        }
+      },
+    );
+  },
+
+  updateProject: (projectId, patch) =>
+    mutate(`/api/projects/${projectId}`, "PATCH", patch),
+
+  deleteProject: (projectId) => mutate(`/api/projects/${projectId}`, "DELETE"),
 
   updateMemberRole: (userId, role) =>
     mutate(`/api/users/${userId}/role`, "PATCH", {

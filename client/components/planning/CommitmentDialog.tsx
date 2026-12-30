@@ -4,7 +4,6 @@ import { useState } from "react";
 import { toast } from "@/lib/toast";
 import { Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FillForMe } from "@/components/common/FillForMe";
 import {
   Dialog,
   DialogContent,
@@ -13,7 +12,6 @@ import {
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import type { SprintWeek } from "@/lib/domain";
 import { getCurrentUser, getResponsibilitiesForUser } from "@/lib/domain";
-import { suggestCommitment } from "@/lib/drafts";
 import {
   PRIORITY_META,
   eachDay,
@@ -88,33 +86,6 @@ function CommitmentForm({
   const [scheduledDate, setScheduledDate] = useState(initialDate);
   const [error, setError] = useState("");
 
-  const fillDraft = () => {
-    const suggestion = suggestCommitment(state, user.id, sprintId);
-    const needsTitle = !title.trim();
-    const needsOutcome = !expectedOutcome.trim();
-    const needsDescription = !description.trim();
-    const needsEffort = !effortHours.trim();
-    const needsResponsibility =
-      !responsibilityId && Boolean(suggestion.responsibilityId);
-    if (
-      !needsTitle &&
-      !needsOutcome &&
-      !needsDescription &&
-      !needsEffort &&
-      !needsResponsibility
-    ) {
-      toast.message("Everything is already filled.");
-      return;
-    }
-    if (needsTitle) setTitle(suggestion.title);
-    if (needsOutcome) setExpectedOutcome(suggestion.expectedOutcome);
-    if (needsDescription) setDescription(suggestion.description);
-    if (needsEffort) setEffortHours(suggestion.effortHours);
-    if (needsResponsibility) setResponsibilityId(suggestion.responsibilityId);
-    if (error) setError("");
-    toast.success("Commitment draft filled. Edit anything you like.");
-  };
-
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!title.trim()) {
@@ -184,7 +155,6 @@ function CommitmentForm({
       />
 
       <form onSubmit={submit} className="mt-5 space-y-4">
-        <FillForMe onFill={fillDraft} />
         <Field label="Commitment" htmlFor="commitment-title">
           <Input
             id="commitment-title"
