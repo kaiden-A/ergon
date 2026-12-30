@@ -1,0 +1,5 @@
+Single-database Alembic configuration for ERGON.
+
+Run from server/ (uv run alembic upgrade head). The URL comes from server/.env:
+DATABASE_URL_DIRECT when set, otherwise DATABASE_URL. Migrations are reviewed
+by hand and never run automatically on deploy.

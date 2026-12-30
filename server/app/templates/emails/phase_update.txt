@@ -1,0 +1,8 @@
+ERGON - {{ team_name }} timeline update
+
+Hi {{ recipient_name }},
+
+{{ phase_title }} runs {{ date_label }}.
+{{ phase_description }}
+
+Open the timeline: {{ timeline_url }}

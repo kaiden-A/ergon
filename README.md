@@ -202,6 +202,15 @@ Last verified in this workspace:
 
 52 screenshots live in [`client/qa/screens`](client/qa/screens): the first-run journey (`empty-01` … `empty-10`), multi-team workspace and switching (`teams-01` … `teams-05`), the timeline journey (`timeline-01` … `timeline-05`), the Fill for me drafts (`autofill-01` … `autofill-09`), the empty dark tour (`empty-tour-*`) and the light-mode set (`light-empty-*`).
 
+## Backend (FastAPI)
+
+`server/` now holds the FastAPI + PostgreSQL service for ERGON: Elysiaa SSO (Zitadel OIDC PKCE) sign-in with local roles, server-side sessions, teams, sprints, tasks, blockers, weekly plans and reflections, approvals, retrospectives, timeline phases with real email, XP, badges, streaks and notifications. It is tested (66 tests) and the client is not wired to it yet.
+
+- Environment and run guide: [`config.md`](config.md)
+- Server rules for agents: [`AGENTS.md`](AGENTS.md)
+- Quick start: copy `server/.env.example` to `server/.env`, fill it in, then run `uv run --directory server alembic upgrade head` and `npm run server:dev` (API on `:8000`).
+- `GET /api/bootstrap` returns the same shape as the client's `AppData` (scoped to the signed-in user's teams), so the next step is the `/api` rewrite, `proxy.ts` and swapping store actions for API calls.
+
 ## Path to production
 
 1. Replace store actions with typed API calls against a FastAPI service; the types in `client/lib/types.ts` map to PostgreSQL entities in the brief, with `team_id` on sprints, memberships, timeline phases, timeline emails, XP, badges, streaks and activity.

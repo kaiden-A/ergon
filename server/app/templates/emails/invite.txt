@@ -1,0 +1,10 @@
+ERGON
+
+Hi {{ recipient_name }},
+
+{% if already_member %}{{ invited_by }} added you to {{ team_name }} on ERGON as a {{ role_label }}.
+{% else %}{{ invited_by }} invited you to {{ team_name }} on ERGON as a {{ role_label }}.
+{% endif %}{% if team_description %}
+{{ team_description }}
+{% endif %}
+Sign in with Elysiaa SSO using this email address: {{ login_url }}

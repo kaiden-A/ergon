@@ -11,8 +11,17 @@ client/next-env.d.ts
 # Local env and logs
 .env
 .env.*
+!.env.example
+!server/.env.example
 *.log
 npm-debug.log*
+
+# Python server
+server/.venv/
+server/.pytest_cache/
+server/.ruff_cache/
+**/__pycache__/
+*.pyc
 
 # OS / editor
 .DS_Store

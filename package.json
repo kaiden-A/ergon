@@ -14,6 +14,9 @@
     "qa:teams": "npm --prefix client run qa:teams",
     "qa:timeline": "npm --prefix client run qa:timeline",
     "qa:theme": "npm --prefix client run qa:theme",
-    "qa:autofill": "npm --prefix client run qa:autofill"
+    "qa:autofill": "npm --prefix client run qa:autofill",
+    "server:dev": "uv run --directory server uvicorn app.main:app --reload --port 8000",
+    "server:test": "uv run --directory server pytest",
+    "server:lint": "uv run --directory server ruff check ."
   }
 }

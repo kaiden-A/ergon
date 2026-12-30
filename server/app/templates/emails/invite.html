@@ -1,0 +1,17 @@
+{% extends "emails/base.html" %}
+{% block heading %}{% if already_member %}You were added to {{ team_name }}{% else %}You're invited to {{ team_name }}{% endif %}{% endblock %}
+{% block body %}
+  <p style="margin:0 0 12px;">Hi {{ recipient_name }},</p>
+  {% if already_member %}
+    <p style="margin:0 0 12px;">{{ invited_by }} added you to <strong>{{ team_name }}</strong> on ERGON as a {{ role_label }}. The teams you already belong to stay exactly as they are.</p>
+  {% else %}
+    <p style="margin:0 0 12px;">{{ invited_by }} invited you to <strong>{{ team_name }}</strong> on ERGON as a {{ role_label }}.</p>
+  {% endif %}
+  {% if team_description %}
+    <p style="margin:0 0 12px;color:#B9C7BF;">{{ team_description }}</p>
+  {% endif %}
+  <p style="margin:0;">Sign in with Elysiaa SSO using this email address and you'll land in the workspace with your team already set up.</p>
+{% endblock %}
+{% block cta %}
+  <a href="{{ login_url }}" style="display:inline-block;background:#8DE2B0;color:#07130D;font-weight:600;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:14px;">Continue with Elysiaa SSO</a>
+{% endblock %}
