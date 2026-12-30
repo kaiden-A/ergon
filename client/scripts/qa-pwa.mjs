@@ -214,41 +214,53 @@ await page.screenshot({ path: path.join(outDir, "pwa-settings-app.png"), fullPag
 // ---------------------------------------------------------------------------
 // Offline
 // ---------------------------------------------------------------------------
-offlinePhase = true;
-await context.setOffline(true);
-try {
-  await page.goto(`${base}/board`, { waitUntil: "domcontentloaded" });
-  await settle();
-  let mainText = await page.locator("main").innerText();
-  ok(
-    mainText.length > 0 && /board/i.test(mainText) && !/Opening your workspace/i.test(mainText),
-    "Precached route opens offline from a cold navigation",
-  );
+// `next dev` renames chunks between HMR updates, so a shell cached mid-compile
+// cannot hydrate reliably offline. Offline checks run against production builds.
+const isDevServer = await page.evaluate(() =>
+  [...document.scripts].some((script) => /development|hmr-client/.test(script.src)),
+);
 
-  await page.locator('a[href="/timeline"]').first().click();
-  await page.waitForFunction(() => location.pathname === "/timeline", undefined, {
-    timeout: 20000,
-  });
-  await settle();
-  await page.waitForTimeout(900);
-  mainText = await page.locator("main").innerText();
-  ok(
-    /Timeline/i.test(mainText) && mainText.length > 100,
-    "In-app navigation still resolves offline through the cached shell",
+if (isDevServer) {
+  console.log(
+    "\nnote - Next dev server detected: skipping offline hydration checks (run `npm run build && npm run start` for the full check)",
   );
-  await page.screenshot({ path: path.join(outDir, "pwa-offline-timeline.png"), fullPage: true });
+} else {
+  offlinePhase = true;
+  await context.setOffline(true);
+  try {
+    await page.goto(`${base}/board`, { waitUntil: "domcontentloaded" });
+    await settle();
+    let mainText = await page.locator("main").innerText();
+    ok(
+      mainText.length > 0 && /board/i.test(mainText) && !/Opening your workspace/i.test(mainText),
+      "Precached route opens offline from a cold navigation",
+    );
 
-  await page.goto(`${base}/settings?tab=app`, { waitUntil: "domcontentloaded" });
-  await settle();
-  await page.waitForTimeout(700);
-  const offlineSettings = await page.locator("main").innerText();
-  ok(
-    offlineSettings.includes("Install ERGON on this device"),
-    "Query-string routes are served offline from the clean shell cache",
-  );
-} finally {
-  await context.setOffline(false);
-  offlinePhase = false;
+    await page.locator('a[href="/timeline"]').first().click();
+    await page.waitForFunction(() => location.pathname === "/timeline", undefined, {
+      timeout: 20000,
+    });
+    await settle();
+    await page.waitForTimeout(900);
+    mainText = await page.locator("main").innerText();
+    ok(
+      /Timeline/i.test(mainText) && mainText.length > 100,
+      "In-app navigation still resolves offline through the cached shell",
+    );
+    await page.screenshot({ path: path.join(outDir, "pwa-offline-timeline.png"), fullPage: true });
+
+    await page.goto(`${base}/settings?tab=app`, { waitUntil: "domcontentloaded" });
+    await settle();
+    await page.waitForTimeout(700);
+    const offlineSettings = await page.locator("main").innerText();
+    ok(
+      offlineSettings.includes("Install ERGON on this device"),
+      "Query-string routes are served offline from the clean shell cache",
+    );
+  } finally {
+    await context.setOffline(false);
+    offlinePhase = false;
+  }
 }
 
 // ---------------------------------------------------------------------------
