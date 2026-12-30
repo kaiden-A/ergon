@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -73,6 +73,7 @@ import type {
   WeeklyPlan,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { GlassPanel } from "@/components/glass/glass-panel";
 
 type ApprovalsTab = "plans" | "requests" | "history";
 
@@ -186,7 +187,7 @@ export function ApprovalsView() {
           title="Nothing to review yet."
           description={headerDescription}
         />
-        <div className="panel-raised">
+        <GlassPanel className="">
           <EmptyState
             icon={ClipboardIcon}
             title="No active sprint"
@@ -199,7 +200,7 @@ export function ApprovalsView() {
               ) : undefined
             }
           />
-        </div>
+        </GlassPanel>
       </>
     );
   }
@@ -424,19 +425,19 @@ function PlansTab({
 
   if (!selectedWeek) {
     return (
-      <div className="panel-raised mt-4">
+      <GlassPanel className="mt-4">
         <EmptyState
           icon={CalendarDays}
           title="No planning weeks yet"
           description="This sprint does not have a week to plan for."
         />
-      </div>
+      </GlassPanel>
     );
   }
 
   return (
     <div className="mt-4">
-      <div className="panel flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <GlassPanel className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-faint">
             Week
@@ -459,11 +460,11 @@ function PlansTab({
               ? `${participation.submitted} of ${participation.total} developers submitted · ${participation.approved} approved · ${notSubmitted.length} not yet submitted`
               : null}
         </p>
-      </div>
+      </GlassPanel>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
         {/* List */}
-        <aside className="panel-raised h-fit p-3">
+        <GlassPanel as="aside" className="h-fit p-3">
           <div className="flex items-center justify-between gap-2 px-1.5 pb-2 pt-1">
             <p className="eyebrow">
               {!isReviewerView ? "Your plan" : "Submitted plans"}
@@ -560,7 +561,7 @@ function PlansTab({
               </p>
             </div>
           ) : null}
-        </aside>
+        </GlassPanel>
 
         {/* Detail */}
         {selected ? (
@@ -572,7 +573,7 @@ function PlansTab({
             supervisor={supervisor}
           />
         ) : (
-          <div className="panel-raised">
+          <GlassPanel className="">
             <EmptyState
               icon={ClipboardIcon}
               title={
@@ -597,7 +598,7 @@ function PlansTab({
                 ) : undefined
               }
             />
-          </div>
+          </GlassPanel>
         )}
       </div>
     </div>
@@ -644,7 +645,7 @@ function PlanReviewDetail({
   };
 
   return (
-    <section className="panel-raised p-5 sm:p-6" aria-label={`${developer.name}'s ${weekLabel} plan`}>
+    <GlassPanel as="section" className="p-5 sm:p-6" aria-label={`${developer.name}'s ${weekLabel} plan`}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3.5">
           <Avatar name={developer.name} tone={developer.avatarTone} size="lg" />
@@ -892,7 +893,7 @@ function PlanReviewDetail({
           </Link>
         </div>
       ) : null}
-    </section>
+    </GlassPanel>
   );
 }
 
@@ -944,7 +945,7 @@ function RequestsTab({
 
   return (
     <div className="mt-4 grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
-      <aside className="panel-raised h-fit p-3">
+      <GlassPanel as="aside" className="h-fit p-3">
         <div className="flex items-center justify-between gap-2 px-1.5 pb-2 pt-1">
           <p className="eyebrow">All requests</p>
           <span className="font-mono text-[10px] text-faint">{approvals.length}</span>
@@ -1012,7 +1013,7 @@ function RequestsTab({
             })}
           </ul>
         )}
-      </aside>
+      </GlassPanel>
 
       {selected ? (
         <ApprovalDetail
@@ -1023,7 +1024,7 @@ function RequestsTab({
           onRevise={() => onRevise(selected)}
         />
       ) : (
-        <div className="panel-raised">
+        <GlassPanel className="">
           <EmptyState
             icon={ShieldCheck}
             title="No approval requests yet"
@@ -1037,7 +1038,7 @@ function RequestsTab({
               ) : undefined
             }
           />
-        </div>
+        </GlassPanel>
       )}
     </div>
   );
@@ -1092,7 +1093,7 @@ function ApprovalDetail({
     ["changes_requested", "rejected"].includes(approval.status);
 
   return (
-    <section className="panel-raised p-5 sm:p-6" aria-label={`Approval request: ${approval.title}`}>
+    <GlassPanel as="section" className="p-5 sm:p-6" aria-label={`Approval request: ${approval.title}`}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -1310,7 +1311,7 @@ function ApprovalDetail({
         </div>
       ) : null}
 
-    </section>
+    </GlassPanel>
   );
 }
 
@@ -1325,18 +1326,18 @@ function HistoryTab({ role }: { role: Role }) {
 
   if (events.length === 0) {
     return (
-      <div className="panel-raised mt-4">
+      <GlassPanel className="mt-4">
         <EmptyState
           icon={History}
           title="No decisions on record yet"
           description="When a plan is reviewed or an approval request is decided, the decision and its reasoning will appear here."
         />
-      </div>
+      </GlassPanel>
     );
   }
 
   return (
-    <section className="panel-raised mt-4 overflow-hidden" aria-label="Decision history">
+    <GlassPanel as="section" className="mt-4 overflow-hidden" aria-label="Decision history">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
         <div>
           <p className="eyebrow text-mint">Audit trail</p>
@@ -1420,6 +1421,6 @@ function HistoryTab({ role }: { role: Role }) {
           );
         })}
       </ol>
-    </section>
+    </GlassPanel>
   );
 }

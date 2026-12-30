@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   ArrowRight,
   CheckCircle2,
@@ -60,6 +60,7 @@ import type {
   WeeklyPlan,
 } from "@/lib/types";
 import { cn, newId } from "@/lib/utils";
+import { GlassPanel } from "@/components/glass/glass-panel";
 
 type PlanningViewMode = "weekly" | "sprint";
 
@@ -145,7 +146,7 @@ export function PlanningView() {
           title="Plan the week. Own the outcome."
           description="You choose how the work gets done. Weekly planning turns your responsibilities into a handful of clear outcomes."
         />
-        <div className="panel-raised">
+        <GlassPanel className="">
           <EmptyState
             icon={Flag}
             title="No active sprint to plan for"
@@ -156,7 +157,7 @@ export function PlanningView() {
               </Link>
             }
           />
-        </div>
+        </GlassPanel>
       </>
     );
   }
@@ -280,7 +281,7 @@ export function PlanningView() {
 
           <div className="mt-4 grid gap-4 xl:grid-cols-12">
             <section className="min-w-0 xl:col-span-8" aria-labelledby="week-plan-title">
-              <div className="panel p-4 sm:p-5">
+              <GlassPanel className="p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 id="week-plan-title" className="text-sm font-medium text-ink">
                     Week plan
@@ -414,7 +415,7 @@ export function PlanningView() {
                     );
                   })}
                 </div>
-              </div>
+              </GlassPanel>
             </section>
 
             <aside className="xl:col-span-4">
@@ -693,7 +694,7 @@ function PlanReadiness({
   if (!editable) {
     const approved = status === "approved";
     return (
-      <section className="panel p-4 sm:p-5" aria-labelledby="readiness-title">
+      <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="readiness-title">
         <h2 id="readiness-title" className="text-sm font-medium text-ink">
           {approved ? "Approved plan" : "In review"}
         </h2>
@@ -716,7 +717,7 @@ function PlanReadiness({
           ) : null}
         </div>
         {reflectionRow ? <div className="mt-4">{reflectionRow}</div> : null}
-      </section>
+      </GlassPanel>
     );
   }
 
@@ -727,7 +728,7 @@ function PlanReadiness({
   ];
 
   return (
-    <section className="panel p-4 sm:p-5" aria-labelledby="readiness-title">
+    <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="readiness-title">
       <h2 id="readiness-title" className="text-sm font-medium text-ink">
         Before you submit
       </h2>
@@ -763,7 +764,7 @@ function PlanReadiness({
         Estimates are for your planning, not a timesheet.
       </p>
       {reflectionRow ? <div className="mt-4">{reflectionRow}</div> : null}
-    </section>
+    </GlassPanel>
   );
 }
 // ---------------------------------------------------------------------------
@@ -848,7 +849,7 @@ function SprintPlanPanel({ sprint, userId }: { sprint: Sprint; userId: string })
 
   return (
     <div className="mt-4 grid gap-4 xl:grid-cols-12">
-      <section className="panel-raised p-5 sm:p-6 xl:col-span-8" aria-labelledby="sprint-intent-title">
+      <GlassPanel as="section" className="p-5 sm:p-6 xl:col-span-8" aria-labelledby="sprint-intent-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p id="sprint-intent-title" className="eyebrow text-mint">
@@ -1000,10 +1001,10 @@ function SprintPlanPanel({ sprint, userId }: { sprint: Sprint; userId: string })
             </Button>
           </div>
         </div>
-      </section>
+      </GlassPanel>
 
       <aside className="space-y-4 xl:col-span-4">
-        <section className="panel-raised p-5 sm:p-6" aria-labelledby="sprint-objectives-title">
+        <GlassPanel as="section" className="p-5 sm:p-6" aria-labelledby="sprint-objectives-title">
           <p id="sprint-objectives-title" className="eyebrow">
             Shared objectives
           </p>
@@ -1040,16 +1041,16 @@ function SprintPlanPanel({ sprint, userId }: { sprint: Sprint; userId: string })
               </li>
             ))}
           </ul>
-        </section>
+        </GlassPanel>
 
-        <section className="panel p-5">
+        <GlassPanel as="section" className="p-5">
           <p className="eyebrow">A useful test</p>
           <p className="mt-2.5 text-xs leading-relaxed text-muted">
             If a milestone sounds like a task, ask what becomes true when the work is finished.
             &ldquo;Directory page shipped&rdquo; is a task. &ldquo;A student can find their
             portfolio lead in under a minute&rdquo; is a destination.
           </p>
-        </section>
+        </GlassPanel>
       </aside>
     </div>
   );

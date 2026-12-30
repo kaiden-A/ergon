@@ -4,13 +4,13 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 export const inputClass =
-  "h-9 w-full rounded-lg border border-line bg-canvas/60 px-3 text-[13px] text-ink placeholder:text-faint transition-[border-color,box-shadow,background-color] duration-150 hover:border-line-strong focus:border-mint/45 focus:outline-none focus:ring-2 focus:ring-mint/15 disabled:cursor-not-allowed disabled:opacity-50";
+  "h-9 w-full rounded-[11px] border border-line bg-tint/[0.045] px-3 text-[13px] text-ink placeholder:text-faint transition-[border-color,box-shadow,background-color] duration-150 hover:border-line-strong focus:border-mint/50 focus:bg-tint/[0.065] focus:outline-none focus:ring-2 focus:ring-mint/20 disabled:cursor-not-allowed disabled:opacity-50";
 
 export const textareaClass =
-  "min-h-24 w-full resize-y rounded-lg border border-line bg-canvas/60 px-3 py-2.5 text-[13px] leading-relaxed text-ink placeholder:text-faint transition-[border-color,box-shadow,background-color] duration-150 hover:border-line-strong focus:border-mint/45 focus:outline-none focus:ring-2 focus:ring-mint/15 disabled:cursor-not-allowed disabled:opacity-50";
+  "min-h-24 w-full resize-y rounded-[11px] border border-line bg-tint/[0.045] px-3 py-2.5 text-[13px] leading-relaxed text-ink placeholder:text-faint transition-[border-color,box-shadow,background-color] duration-150 hover:border-line-strong focus:border-mint/50 focus:bg-tint/[0.065] focus:outline-none focus:ring-2 focus:ring-mint/20 disabled:cursor-not-allowed disabled:opacity-50";
 
 export const selectClass =
-  "h-9 w-full appearance-none rounded-lg border border-line bg-canvas/60 px-3 pr-8 text-[13px] text-ink transition-[border-color,box-shadow,background-color] duration-150 hover:border-line-strong focus:border-mint/45 focus:outline-none focus:ring-2 focus:ring-mint/15 disabled:cursor-not-allowed disabled:opacity-50";
+  "h-9 w-full appearance-none rounded-[11px] border border-line bg-tint/[0.045] px-3 pr-8 text-[13px] text-ink transition-[border-color,box-shadow,background-color] duration-150 hover:border-line-strong focus:border-mint/50 focus:bg-tint/[0.065] focus:outline-none focus:ring-2 focus:ring-mint/20 disabled:cursor-not-allowed disabled:opacity-50";
 
 export const Input = React.forwardRef<
   HTMLInputElement,

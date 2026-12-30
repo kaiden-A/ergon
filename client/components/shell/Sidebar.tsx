@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { RotateCcw } from "lucide-react";
+import { GlassPane } from "@/components/neoteric/glass-pane";
 import { Brand } from "@/components/shell/Brand";
 import {
   getActiveSprint,
@@ -18,9 +20,11 @@ import { cn } from "@/lib/utils";
 export function Sidebar({
   onNavigate,
   onReset,
+  embedded = false,
 }: {
   onNavigate?: () => void;
   onReset: () => void;
+  embedded?: boolean;
 }) {
   const pathname = usePathname();
   const state = useAppStore();
@@ -47,37 +51,76 @@ export function Sidebar({
     }
     return 0;
   };
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  const activeHref = items.find((item) => isActive(item.href))?.href ?? "/";
+
+  const linkRefs = useRef(new Map<string, HTMLAnchorElement>());
+  const [activeNode, setActiveNode] = useState<HTMLElement | null>(null);
+  const [hovered, setHovered] = useState<{
+    href: string;
+    node: HTMLElement;
+  } | null>(null);
+
+  useEffect(() => {
+    setActiveNode(linkRefs.current.get(activeHref) ?? null);
+  }, [activeHref, pathname, embedded]);
+
+  const lensHref = hovered?.href ?? activeHref;
+  const lensOn = embedded
+    ? null
+    : (hovered?.node ?? (activeNode?.isConnected ? activeNode : null));
 
   const renderItem = (item: (typeof items)[number]) => {
-    const active =
-      item.href === "/"
-        ? pathname === "/"
-        : pathname === item.href || pathname.startsWith(`${item.href}/`);
+    const active = isActive(item.href);
     const Icon = item.icon;
     const badge = badgeFor(item.href);
     return (
       <Link
         key={item.href}
         href={item.href}
+        ref={(node) => {
+          if (node) linkRefs.current.set(item.href, node);
+          else linkRefs.current.delete(item.href);
+        }}
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
+        data-lens-on={!embedded && lensHref === item.href ? "" : undefined}
+        onPointerEnter={(event) => {
+          if (event.pointerType === "mouse") {
+            setHovered({ href: item.href, node: event.currentTarget });
+          }
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === "mouse") setHovered(null);
+        }}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(":focus-visible")) {
+            setHovered({ href: item.href, node: event.currentTarget });
+          }
+        }}
+        onBlur={() => {
+          if (hovered?.href === item.href) setHovered(null);
+        }}
         className={cn(
-          "group flex h-9 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60",
+          "group flex h-9 items-center gap-2.5 rounded-[11px] px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60",
           active
-            ? "bg-control text-ink"
-            : "text-muted hover:bg-tint/[0.045] hover:text-ink",
+            ? embedded
+              ? "bg-tint/[0.09] text-ink ring-1 ring-inset ring-tint/[0.09]"
+              : "text-ink"
+            : "text-muted hover:text-ink",
         )}
       >
         <Icon
           className={cn(
-            "size-4 shrink-0",
+            "size-4 shrink-0 transition-colors",
             active ? "text-mint" : "text-faint group-hover:text-muted",
           )}
           aria-hidden="true"
         />
         <span className="truncate">{item.label}</span>
         {badge > 0 ? (
-          <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-mint/10 px-1.5 font-mono text-[10px] font-medium tabular-nums text-mint">
+          <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-mint/15 px-1.5 font-mono text-[10px] font-medium tabular-nums text-mint ring-1 ring-inset ring-mint/20">
             {badge}
           </span>
         ) : null}
@@ -85,9 +128,9 @@ export function Sidebar({
     );
   };
 
-  return (
-    <aside className="flex h-full min-h-0 flex-col border-r border-line bg-rail">
-      <div className="flex items-center px-5 pb-5 pt-5">
+  const body = (
+    <>
+      <div className="flex items-center px-5 pb-4 pt-5">
         <Brand onClick={onNavigate} />
       </div>
 
@@ -113,13 +156,29 @@ export function Sidebar({
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-faint transition-colors hover:bg-tint/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-faint transition-colors hover:bg-tint/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
           >
             <RotateCcw className="size-3" aria-hidden="true" />
             Reset
           </button>
         </div>
       </div>
-    </aside>
+    </>
+  );
+
+  if (embedded) {
+    return <aside className="flex h-full min-h-0 flex-col overflow-hidden">{body}</aside>;
+  }
+
+  return (
+    <GlassPane
+      as="aside"
+      radius={28}
+      lensRadius={15}
+      lensOn={lensOn}
+      className="flex h-full min-h-0 flex-col overflow-hidden"
+    >
+      {body}
+    </GlassPane>
   );
 }

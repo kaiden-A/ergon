@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   ArrowRight,
   Building2,
@@ -33,6 +33,7 @@ import { can } from "@/lib/permissions";
 import { useAppStore } from "@/lib/store";
 import type { Sprint, Team } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { GlassPanel } from "@/components/glass/glass-panel";
 
 export function TeamsView() {
   const state = useAppStore();
@@ -71,8 +72,8 @@ export function TeamsView() {
       />
 
       {activeTeam ? (
-        <section
-          className="panel mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+        <GlassPanel as="section"
+          className="mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
           aria-label="Active team"
         >
           <div className="flex min-w-0 items-center gap-3">
@@ -108,11 +109,11 @@ export function TeamsView() {
               </button>
             ) : null}
           </div>
-        </section>
+        </GlassPanel>
       ) : null}
 
       {orderedTeams.length === 0 ? (
-        <section className="panel-raised flex flex-col items-center px-6 py-14 text-center">
+        <GlassPanel as="section" className="flex flex-col items-center px-6 py-14 text-center">
           <span className="mb-4 inline-flex size-12 items-center justify-center rounded-2xl border border-line bg-tint/[0.045] text-muted">
             <Building2 className="size-5" aria-hidden="true" />
           </span>
@@ -130,7 +131,7 @@ export function TeamsView() {
               New team
             </Button>
           ) : null}
-        </section>
+        </GlassPanel>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {orderedTeams.map((team) => (
@@ -186,9 +187,9 @@ function TeamCard({
   const visibleMembers = members.slice(0, 5);
 
   return (
-    <article
+    <GlassPanel as="article"
       className={cn(
-        "panel-raised flex flex-col p-5 sm:p-6",
+        "flex flex-col p-5 sm:p-6",
         active && "border-mint/35 ring-1 ring-mint/15",
       )}
       aria-label={`${team.name} team`}
@@ -312,7 +313,7 @@ function TeamCard({
           time from the top bar.
         </p>
       ) : null}
-    </article>
+    </GlassPanel>
   );
 }
 

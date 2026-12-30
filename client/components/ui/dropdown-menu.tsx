@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import * as DropdownPrimitive from "@radix-ui/react-dropdown-menu";
+import { useGlassPortalContainer } from "@/components/glass/ergon-scene";
+import { GlassPane } from "@/components/neoteric/glass-pane";
 import { cn } from "@/lib/utils";
 
 export const DropdownMenu = DropdownPrimitive.Root;
@@ -24,18 +26,24 @@ export function DropdownMenuContent({
   children,
   ...props
 }: React.ComponentPropsWithoutRef<typeof DropdownPrimitive.Content>) {
+  const portalContainer = useGlassPortalContainer();
   return (
-    <DropdownPrimitive.Portal>
+    <DropdownPrimitive.Portal container={portalContainer ?? undefined}>
       <DropdownPrimitive.Content
+        asChild
         align={align}
         sideOffset={sideOffset}
-        className={cn(
-          "animate-pop z-50 min-w-[12rem] rounded-xl border border-line-strong bg-raised p-1.5 shadow-pop focus:outline-none",
-          className,
-        )}
         {...props}
       >
-        {children}
+        <GlassPane
+          radius={20}
+          className={cn(
+            "animate-pop z-50 min-w-[12rem] p-1.5 focus:outline-none",
+            className,
+          )}
+        >
+          {children}
+        </GlassPane>
       </DropdownPrimitive.Content>
     </DropdownPrimitive.Portal>
   );
@@ -66,7 +74,7 @@ export function DropdownMenuItem({
   return (
     <DropdownPrimitive.Item
       className={cn(
-        "relative flex cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] leading-none outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-tint/[0.07]",
+        "relative flex cursor-default select-none items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-[13px] leading-none outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-tint/[0.1]",
         tone === "danger"
           ? "text-coral data-[highlighted]:bg-coral/10"
           : "text-ink",
@@ -90,7 +98,7 @@ export function DropdownMenuRadioItem({
   return (
     <DropdownPrimitive.RadioItem
       className={cn(
-        "relative flex cursor-default select-none items-center gap-2.5 rounded-lg py-2 pl-2.5 pr-8 text-[13px] leading-none text-ink outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-tint/[0.07]",
+        "relative flex cursor-default select-none items-center gap-2.5 rounded-[12px] py-2 pl-2.5 pr-8 text-[13px] leading-none text-ink outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-tint/[0.1]",
         className,
       )}
       {...props}

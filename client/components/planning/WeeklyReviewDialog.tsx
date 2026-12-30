@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { CheckCircle2, NotebookPen } from "lucide-react";
 import { ReviewOutcomePill } from "@/components/common/Meta";
 import { FillForMe } from "@/components/common/FillForMe";

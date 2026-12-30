@@ -58,6 +58,7 @@ import { useAppStore } from "@/lib/store";
 import type { ObjectiveRow } from "@/lib/domain";
 import type { Sprint } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { GlassPanel } from "@/components/glass/glass-panel";
 
 export function OverviewView() {
   const state = useAppStore();
@@ -85,7 +86,7 @@ function SprintSummary({
   const delivered = rows.filter((row) => row.status === "done").length;
 
   return (
-    <section className="panel p-4 sm:p-5" aria-label="Current sprint">
+    <GlassPanel as="section" className="p-4 sm:p-5" aria-label="Current sprint">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint">
@@ -136,7 +137,7 @@ function SprintSummary({
           </div>
         ) : null}
       </div>
-    </section>
+    </GlassPanel>
   );
 }
 
@@ -168,10 +169,10 @@ function CompactObjective({ row }: { row: ObjectiveRow }) {
 
 function ActivityPanel({ title = "Activity", limit = 7 }: { title?: string; limit?: number }) {
   return (
-    <section className="panel p-4 sm:p-5" aria-label={title}>
+    <GlassPanel as="section" className="p-4 sm:p-5" aria-label={title}>
       <h2 className="text-sm font-medium text-ink">{title}</h2>
       <ActivityFeed limit={limit} className="mt-2" />
-    </section>
+    </GlassPanel>
   );
 }
 
@@ -295,7 +296,7 @@ function DeveloperOverview() {
       <div className="mt-4 grid gap-4 xl:grid-cols-12">
         <div className="space-y-4 xl:col-span-8">
           {bundle && week ? (
-            <section className="panel p-4 sm:p-5" aria-labelledby="this-week-title">
+            <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="this-week-title">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="this-week-title" className="text-sm font-medium text-ink">
                   This week
@@ -349,10 +350,10 @@ function DeveloperOverview() {
                   </span>
                 </Link>
               ) : null}
-            </section>
+            </GlassPanel>
           ) : null}
 
-          <section className="panel p-4 sm:p-5" aria-labelledby="focus-title">
+          <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="focus-title">
             <div className="flex items-center justify-between gap-3">
               <h2 id="focus-title" className="text-sm font-medium text-ink">
                 Focus
@@ -408,7 +409,7 @@ function DeveloperOverview() {
                 })}
               </ul>
             )}
-          </section>
+          </GlassPanel>
         </div>
 
         <div className="xl:col-span-4">
@@ -497,7 +498,7 @@ function SupervisorOverview() {
 
       <div className="mt-4 grid gap-4 xl:grid-cols-12">
         <div className="space-y-4 xl:col-span-8">
-          <section className="panel p-4 sm:p-5" aria-labelledby="waiting-title">
+          <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="waiting-title">
             <div className="flex items-center justify-between gap-3">
               <h2 id="waiting-title" className="text-sm font-medium text-ink">
                 Waiting on you
@@ -547,10 +548,10 @@ function SupervisorOverview() {
                 ))}
               </ul>
             )}
-          </section>
+          </GlassPanel>
 
           {week ? (
-            <section className="panel p-4 sm:p-5" aria-labelledby="participation-title">
+            <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="participation-title">
               <div className="flex items-center justify-between gap-3">
                 <h2 id="participation-title" className="text-sm font-medium text-ink">
                   Planning this week
@@ -568,7 +569,7 @@ function SupervisorOverview() {
                 weekStart={week.weekStart}
                 reviewWeekStart={previousWeek?.weekStart}
               />
-            </section>
+            </GlassPanel>
           ) : null}
         </div>
 
@@ -697,7 +698,7 @@ function LeadOverview() {
 
       {teamSprints.length === 0 ? <EmptyWorkspaceGuide /> : null}
 
-      <section className="panel grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x" aria-label="Workspace summary">
+      <GlassPanel as="section" className="grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x" aria-label="Workspace summary">
         <div className="p-4 sm:p-5">
           <Stat
             label="Team members"
@@ -732,12 +733,12 @@ function LeadOverview() {
             hint={openBlockers.length > 0 ? "Needs unblocking" : "Runway clear"}
           />
         </div>
-      </section>
+      </GlassPanel>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-12">
         <div className="space-y-4 xl:col-span-7">
           {sprint ? (
-            <section className="panel p-4 sm:p-5" aria-labelledby="supervisor-queue-title">
+            <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="supervisor-queue-title">
               <div className="flex items-center justify-between gap-3">
                 <h2 id="supervisor-queue-title" className="text-sm font-medium text-ink">
                   Review queue
@@ -804,10 +805,10 @@ function LeadOverview() {
                 Lead developers and supervisors can review team plans and approval requests.
                 Nobody can approve their own. Decisions appear in Insights and on the board.
               </p>
-            </section>
+            </GlassPanel>
           ) : null}
 
-          <section className="panel p-4 sm:p-5" aria-labelledby="people-title">
+          <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="people-title">
             <div className="flex items-center justify-between gap-3">
               <h2 id="people-title" className="text-sm font-medium text-ink">
                 People
@@ -859,11 +860,11 @@ function LeadOverview() {
               ))}
             </ul>
             )}
-          </section>
+          </GlassPanel>
         </div>
 
         <div className="space-y-4 xl:col-span-5">
-          <section className="panel p-4 sm:p-5" aria-labelledby="rules-title">
+          <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="rules-title">
             <h2 id="rules-title" className="text-sm font-medium text-ink">
               Workspace rules
             </h2>
@@ -873,9 +874,9 @@ function LeadOverview() {
               <RuleRow href="/settings?tab=sprints" label="Sprint defaults" value={`${state.settings.workspace.defaultSprintDays} days`} />
               <RuleRow href="/settings?tab=roles" label="Roles & permissions" value="3 roles" />
             </div>
-          </section>
+          </GlassPanel>
 
-          <section className="panel p-4 sm:p-5" aria-labelledby="role-split-title">
+          <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="role-split-title">
             <h2 id="role-split-title" className="text-sm font-medium text-ink">
               How the roles split
             </h2>
@@ -894,7 +895,7 @@ function LeadOverview() {
                 tasks, raise requests, and deliver.
               </li>
             </ul>
-          </section>
+          </GlassPanel>
         </div>
       </div>
     </>
@@ -940,7 +941,7 @@ function EmptyWorkspaceGuide() {
   ] as const;
 
   return (
-    <section className="panel mb-4 p-4 sm:p-5" aria-labelledby="setup-title">
+    <GlassPanel as="section" className="mb-4 p-4 sm:p-5" aria-labelledby="setup-title">
       <p className="eyebrow text-mint">Get started</p>
       <h2 id="setup-title" className="mt-1 text-sm font-medium text-ink">
         Your workspace is empty
@@ -985,7 +986,7 @@ function EmptyWorkspaceGuide() {
           </li>
         ))}
       </ol>
-    </section>
+    </GlassPanel>
   );
 }
 
@@ -1030,7 +1031,7 @@ function NoSprintOverview() {
             : "No sprint yet. Your lead developer hasn't opened the first one."
         }
       />
-      <div className="panel grid gap-4 p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start">
+      <GlassPanel className="grid gap-4 p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start">
         <span className="inline-flex size-10 items-center justify-center rounded-full border border-line text-muted">
           <Users className="size-4" aria-hidden="true" />
         </span>
@@ -1057,7 +1058,7 @@ function NoSprintOverview() {
             </Link>
           )}
         </div>
-      </div>
+      </GlassPanel>
     </>
   );
 }

@@ -20,6 +20,12 @@ export const metadata: Metadata = {
   title: "ERGON — Own the journey. Deliver together.",
   description:
     "ERGON is a developer autonomy and execution platform: define the destination, own the journey, deliver together.",
+  applicationName: "ERGON",
+  appleWebApp: {
+    capable: true,
+    title: "ERGON",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export const viewport: Viewport = {
@@ -28,12 +34,14 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: light)", color: "#f5f4ef" },
   ],
   colorScheme: "dark light",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <meta name="apple-mobile-web-app-capable" content="yes" />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body

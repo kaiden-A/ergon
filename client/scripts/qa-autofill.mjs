@@ -38,7 +38,7 @@ async function shot(name, fullPage = true) {
 
 async function toastText() {
   await page.waitForTimeout(350);
-  return (await page.locator("[data-sonner-toast]").allInnerTexts()).join(" | ").replace(/\s+/g, " ");
+  return (await page.locator(".glass-toast p").allInnerTexts()).join(" | ").replace(/\s+/g, " ");
 }
 
 async function switchPersona(name) {

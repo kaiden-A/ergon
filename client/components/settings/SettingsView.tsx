@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   BellRing,
   Briefcase,
@@ -12,6 +12,7 @@ import {
   Lock,
   ShieldCheck,
   SlidersHorizontal,
+  Smartphone,
   UserPlus,
   UserRound,
   Users,
@@ -20,6 +21,8 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { FillForMe } from "@/components/common/FillForMe";
+import { InstallActionButton, InstallGuide } from "@/components/pwa/InstallGuide";
+import { BrandMark } from "@/components/shell/Brand";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -47,13 +50,16 @@ import {
   ROLE_LABELS,
 } from "@/lib/format";
 import { PERMISSION_MATRIX, can } from "@/lib/permissions";
+import { usePwa } from "@/lib/pwa";
 import { useAppStore } from "@/lib/store";
 import type { Role, XpRule } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { GlassPanel } from "@/components/glass/glass-panel";
 
 type SettingsTab =
   | "profile"
   | "notifications"
+  | "app"
   | "team"
   | "sprints"
   | "gamification"
@@ -70,6 +76,7 @@ interface TabConfig {
 const ALL_TABS: TabConfig[] = [
   { value: "profile", label: "Profile", shortLabel: "Profile", icon: UserRound },
   { value: "notifications", label: "Notifications", shortLabel: "Notifications", icon: BellRing },
+  { value: "app", label: "App & install", shortLabel: "App", icon: Smartphone },
   { value: "team", label: "Team", shortLabel: "Team", icon: Users, leadOnly: true },
   { value: "sprints", label: "Sprint defaults", shortLabel: "Sprints", icon: CalendarDays, leadOnly: true },
   { value: "gamification", label: "Gamification", shortLabel: "XP rules", icon: Zap, leadOnly: true },
@@ -138,8 +145,8 @@ export function SettingsView() {
 
   const description =
     user.role === "lead"
-      ? "Team, schedules, sprint defaults, and rules."
-      : "Your profile and notifications.";
+      ? "Team, schedules, sprint defaults, rules, and the app."
+      : "Your profile, notifications, and the app.";
 
   return (
     <>
@@ -163,7 +170,7 @@ export function SettingsView() {
       </div>
 
       {denied ? (
-        <div className="panel-raised mt-4 flex flex-col items-center px-6 py-14 text-center">
+        <GlassPanel className="mt-4 flex flex-col items-center px-6 py-14 text-center">
           <span className="mb-4 inline-flex size-12 items-center justify-center rounded-2xl border border-line bg-tint/[0.045] text-muted">
             <Lock className="size-5" aria-hidden="true" />
           </span>
@@ -179,13 +186,14 @@ export function SettingsView() {
           <Button variant="primary" className="mt-5" onClick={() => setTab("profile")}>
             Back to profile
           </Button>
-        </div>
+        </GlassPanel>
       ) : null}
 
       {!denied && activeTab === "profile" ? <ProfileTab key={user.id} /> : null}
       {!denied && activeTab === "notifications" ? (
         <NotificationsTab key={user.id} />
       ) : null}
+      {!denied && activeTab === "app" ? <AppTab /> : null}
       {!denied && activeTab === "team" && isLead ? (
         <TeamTab key={state.activeTeamId ?? "no-team"} />
       ) : null}
@@ -227,7 +235,7 @@ function ProfileTab() {
   };
 
   return (
-    <section className="panel mt-4 max-w-2xl p-4 sm:p-5" aria-labelledby="profile-settings-title">
+    <GlassPanel as="section" className="mt-4 max-w-2xl p-4 sm:p-5" aria-labelledby="profile-settings-title">
       <div className="flex items-center gap-3.5">
         <Avatar name={user.name} tone={user.avatarTone} size="lg" />
         <div className="min-w-0">
@@ -308,7 +316,7 @@ function ProfileTab() {
       >
         Open team profile
       </Link>
-    </section>
+    </GlassPanel>
   );
 }
 
@@ -329,7 +337,7 @@ function NotificationsTab() {
 
   return (
     <div className="mt-4 space-y-4">
-      <section className="panel-raised p-5 sm:p-6" aria-labelledby="notif-prefs-title">
+      <GlassPanel as="section" className="p-5 sm:p-6" aria-labelledby="notif-prefs-title">
         <p className="eyebrow text-mint">For you</p>
         <h2 id="notif-prefs-title" className="mt-1.5 text-[15px] font-medium leading-snug text-ink">
           Notification preferences
@@ -374,9 +382,9 @@ function NotificationsTab() {
             />
           </div>
         </div>
-      </section>
+      </GlassPanel>
 
-      <section className="panel-raised p-5 sm:p-6" aria-labelledby="notif-schedule-title">
+      <GlassPanel as="section" className="p-5 sm:p-6" aria-labelledby="notif-schedule-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="eyebrow text-mint">
@@ -500,7 +508,161 @@ function NotificationsTab() {
           Event notifications — submitted plans, approval decisions, blockers, and reviews — are
           triggered by the event itself and are not governed by these schedule rows.
         </p>
-      </section>
+      </GlassPanel>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// App & install
+// ---------------------------------------------------------------------------
+
+function AppTab() {
+  const pwa = usePwa();
+  const installed = pwa.standalone || pwa.installed;
+  const canInstall = pwa.canInstall && !installed;
+
+  return (
+    <div className="mt-4 grid gap-4 xl:grid-cols-12">
+      <GlassPanel
+        as="section"
+        className="p-5 sm:p-6 xl:col-span-7"
+        aria-labelledby="app-install-title"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <BrandMark size={44} />
+            <div className="min-w-0">
+              <p className="eyebrow text-mint">ERGON app</p>
+              <h2
+                id="app-install-title"
+                className="mt-1 text-[15px] font-medium leading-snug text-ink"
+              >
+                Install ERGON on this device
+              </h2>
+            </div>
+          </div>
+          <Badge tone={installed || canInstall ? "mint" : "neutral"}>
+            {installed
+              ? "Installed"
+              : canInstall
+                ? "Ready to install"
+                : "Available in your browser"}
+          </Badge>
+        </div>
+
+        <p className="mt-4 max-w-2xl text-xs leading-relaxed text-muted">
+          ERGON installs straight from your browser — no app store and no separate download. Add it
+          to your home screen, dock, or taskbar and it opens in its own full-screen window like a
+          native app.
+        </p>
+
+        {installed ? (
+          <div className="mt-5 rounded-2xl border border-mint/20 bg-mint/[0.05] p-4">
+            <InstallGuide showEyebrow={false} />
+          </div>
+        ) : canInstall ? (
+          <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-line bg-tint/[0.03] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-ink">
+                Your browser is ready to install ERGON.
+              </p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+                It will ask you to confirm. No store account is needed.
+              </p>
+            </div>
+            <InstallActionButton size="md" className="shrink-0" />
+          </div>
+        ) : (
+          <div className="mt-5 rounded-2xl border border-line bg-tint/[0.03] p-4">
+            <InstallGuide />
+          </div>
+        )}
+
+        <ul className="mt-5 grid gap-2.5 border-t border-line pt-4 sm:grid-cols-3">
+          {[
+            { title: "Own window", body: "Launches without tabs or the address bar." },
+            { title: "Offline ready", body: "Opens your workspace without a connection." },
+            { title: "On-device data", body: "Your workspace stays in this browser's storage." },
+          ].map((item) => (
+            <li key={item.title} className="flex items-start gap-2">
+              <Check className="mt-0.5 size-3.5 shrink-0 text-mint" aria-hidden="true" />
+              <span>
+                <span className="block text-xs font-medium text-ink">{item.title}</span>
+                <span className="mt-0.5 block text-[11.5px] leading-relaxed text-muted">
+                  {item.body}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </GlassPanel>
+
+      <aside className="space-y-4 xl:col-span-5">
+        <GlassPanel as="section" className="p-5 sm:p-6" aria-labelledby="app-status-title">
+          <p className="eyebrow text-mint">On this device</p>
+          <h2
+            id="app-status-title"
+            className="mt-1.5 text-[15px] font-medium leading-snug text-ink"
+          >
+            App status
+          </h2>
+          <dl className="mt-4 divide-y divide-line rounded-2xl border border-line">
+            <AppStatusRow
+              label="Installation"
+              value={installed ? "Installed app" : "Browser tab"}
+              tone={installed ? "mint" : "neutral"}
+            />
+            <AppStatusRow
+              label="App shell"
+              value={pwa.serviceWorkerReady ? "Cached" : "Preparing…"}
+              tone={pwa.serviceWorkerReady ? "mint" : "neutral"}
+            />
+            <AppStatusRow
+              label="Offline use"
+              value={pwa.offlineReady ? "Ready" : "Preparing…"}
+              tone={pwa.offlineReady ? "mint" : "neutral"}
+            />
+            <AppStatusRow label="Workspace data" value="Saved on this device" tone="mint" />
+          </dl>
+          <p className="mt-3 text-[11px] leading-relaxed text-faint">
+            {pwa.offlineReady
+              ? "The app shell is stored on this device. If you go offline, ERGON still opens and your saved workspace remains editable."
+              : "ERGON is caching the app shell in the background. Offline use switches on as soon as that finishes — usually within a few seconds."}
+          </p>
+        </GlassPanel>
+
+        <GlassPanel as="section" className="p-5">
+          <p className="eyebrow text-mint">Good to know</p>
+          <p className="mt-2 text-xs leading-relaxed text-muted">
+            Installing only adds an app icon and its own window — your data does not move. This
+            mockup stores the workspace in this browser&apos;s local storage, so a different browser
+            or device starts with its own copy. To remove the app, uninstall it from your home
+            screen or browser settings.
+          </p>
+        </GlassPanel>
+      </aside>
+    </div>
+  );
+}
+
+function AppStatusRow({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone: "mint" | "neutral";
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd>
+        <Badge tone={tone} size="sm">
+          {value}
+        </Badge>
+      </dd>
     </div>
   );
 }
@@ -570,7 +732,7 @@ function TeamTab() {
   if (!hasTeam) {
     return (
       <div className="mt-4 max-w-2xl">
-        <section className="panel-raised p-5 sm:p-6" aria-labelledby="team-settings-title">
+        <GlassPanel as="section" className="p-5 sm:p-6" aria-labelledby="team-settings-title">
           <p className="eyebrow text-mint">First step</p>
           <h2 id="team-settings-title" className="serif-accent mt-1.5 text-[28px] leading-[1.08] text-ink">
             Create your team.
@@ -636,14 +798,14 @@ function TeamTab() {
               Set outcomes and assign responsibilities.
             </li>
           </ol>
-        </section>
+        </GlassPanel>
       </div>
     );
   }
 
   return (
     <div className="mt-4 grid gap-4 xl:grid-cols-12">
-      <section className="panel-raised p-5 sm:p-6 xl:col-span-5" aria-labelledby="team-settings-title">
+      <GlassPanel as="section" className="p-5 sm:p-6 xl:col-span-5" aria-labelledby="team-settings-title">
         <p className="eyebrow text-mint">Team profile</p>
         <h2 id="team-settings-title" className="mt-1.5 text-[15px] font-medium leading-snug text-ink">
           What this team is here to do
@@ -709,9 +871,9 @@ function TeamTab() {
           <TeamCount label="Supervisors" value={supervisors.length} />
           <TeamCount label="Lead developers" value={leadDevelopers.length} />
         </div>
-      </section>
+      </GlassPanel>
 
-      <section className="panel-raised p-5 sm:p-6 xl:col-span-7" aria-labelledby="members-title">
+      <GlassPanel as="section" className="p-5 sm:p-6 xl:col-span-7" aria-labelledby="members-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="eyebrow text-mint">Members &amp; roles</p>
@@ -784,7 +946,7 @@ function TeamTab() {
           tasks, and requests, and raise approval requests from their tasks. Nobody can approve
           their own work. Notifications update automatically.
         </p>
-      </section>
+      </GlassPanel>
 
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
         <DialogContent className="max-w-lg">
@@ -979,7 +1141,7 @@ function SprintsTab() {
 
   return (
     <div className="mt-4 grid gap-4 xl:grid-cols-12">
-      <section className="panel-raised p-5 sm:p-6 xl:col-span-7" aria-labelledby="sprint-defaults-title">
+      <GlassPanel as="section" className="p-5 sm:p-6 xl:col-span-7" aria-labelledby="sprint-defaults-title">
         <p className="eyebrow text-mint">Sprint defaults</p>
         <h2 id="sprint-defaults-title" className="mt-1.5 text-[15px] font-medium leading-snug text-ink">
           A sensible starting point for the next sprint
@@ -1097,10 +1259,10 @@ function SprintsTab() {
             </div>
           </div>
         </form>
-      </section>
+      </GlassPanel>
 
       <aside className="space-y-4 xl:col-span-5">
-        <section className="panel-raised p-5 sm:p-6" aria-labelledby="active-sprint-settings-title">
+        <GlassPanel as="section" className="p-5 sm:p-6" aria-labelledby="active-sprint-settings-title">
           <p className="eyebrow">In motion now</p>
           <h2 id="active-sprint-settings-title" className="mt-1.5 text-sm font-medium leading-snug text-ink">
             Current sprint
@@ -1129,9 +1291,9 @@ function SprintsTab() {
               No active sprint. A lead developer can create one from the board.
             </p>
           )}
-        </section>
+        </GlassPanel>
 
-        <section className="panel p-5">
+        <GlassPanel as="section" className="p-5">
           <p className="eyebrow">Planning rhythm</p>
           <div className="mt-3.5 space-y-2.5 text-xs">
             <div className="flex items-center justify-between gap-3">
@@ -1151,7 +1313,7 @@ function SprintsTab() {
               <span className="font-mono text-[10px] text-ink">After the final day</span>
             </div>
           </div>
-        </section>
+        </GlassPanel>
       </aside>
     </div>
   );
@@ -1167,7 +1329,7 @@ function GamificationTab() {
 
   return (
     <div className="mt-4 space-y-4">
-      <section className="panel-raised p-5 sm:p-6" aria-labelledby="xp-rules-title">
+      <GlassPanel as="section" className="p-5 sm:p-6" aria-labelledby="xp-rules-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="eyebrow text-mint">XP rules</p>
@@ -1200,10 +1362,10 @@ function GamificationTab() {
             outcomes.
           </p>
         </div>
-      </section>
+      </GlassPanel>
 
       <div className="grid gap-4 xl:grid-cols-12">
-        <section className="panel-raised p-5 sm:p-6 xl:col-span-7" aria-labelledby="levels-title">
+        <GlassPanel as="section" className="p-5 sm:p-6 xl:col-span-7" aria-labelledby="levels-title">
           <p className="eyebrow text-mint">Levels</p>
           <h2 id="levels-title" className="mt-1.5 text-[15px] font-medium leading-snug text-ink">
             How contribution adds up
@@ -1251,10 +1413,10 @@ function GamificationTab() {
               );
             })}
           </ol>
-        </section>
+        </GlassPanel>
 
         <aside className="space-y-4 xl:col-span-5">
-          <section className="panel p-5 sm:p-6">
+          <GlassPanel as="section" className="p-5 sm:p-6">
             <p className="eyebrow text-mint">Streak protection</p>
             <h2 className="mt-1.5 text-sm font-medium leading-snug text-ink">
               Legitimate blockers never break a streak.
@@ -1264,9 +1426,9 @@ function GamificationTab() {
               absorbing a changed requirement. In the product rules, a documented protected week
               keeps the streak alive. This policy is fixed — it is not a configurable penalty.
             </p>
-          </section>
+          </GlassPanel>
 
-          <section className="panel p-5 sm:p-6">
+          <GlassPanel as="section" className="p-5 sm:p-6">
             <p className="eyebrow">What is fixed in this mockup</p>
             <ul className="mt-3 space-y-2 text-[11.5px] leading-relaxed text-muted">
               <li className="flex items-start gap-2">
@@ -1290,7 +1452,7 @@ function GamificationTab() {
               The values and on/off state of XP rules above are saved and used by future awards in
               this workspace.
             </p>
-          </section>
+          </GlassPanel>
         </aside>
       </div>
     </div>
@@ -1399,7 +1561,7 @@ function RolesTab() {
         {ROLE_ORDER.map((role) => {
           const Icon = ROLE_ICON[role];
           return (
-            <section key={role} className="panel-raised p-5" aria-labelledby={`role-card-${role}`}>
+            <GlassPanel as="section" key={role} className="p-5" aria-labelledby={`role-card-${role}`}>
               <div className="flex items-start justify-between gap-3">
                 <span
                   className={cn(
@@ -1421,12 +1583,12 @@ function RolesTab() {
                 {ROLE_LABELS[role]}
               </h2>
               <p className="mt-2 text-xs leading-relaxed text-muted">{ROLE_DESCRIPTIONS[role]}</p>
-            </section>
+            </GlassPanel>
           );
         })}
       </div>
 
-      <section className="panel-raised overflow-hidden" aria-labelledby="matrix-title">
+      <GlassPanel as="section" className="overflow-hidden" aria-labelledby="matrix-title">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
           <div>
             <p className="eyebrow text-mint">Permission matrix</p>
@@ -1513,10 +1675,10 @@ function RolesTab() {
             Manage role assignments
           </Link>
         </div>
-      </section>
+      </GlassPanel>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <section className="panel p-5">
+        <GlassPanel as="section" className="p-5">
           <p className="eyebrow text-mint">Where theory meets the UI</p>
           <p className="mt-2 text-xs leading-relaxed text-muted">
             The same permission map removes navigation items you cannot use, blocks Team Insights
@@ -1524,15 +1686,15 @@ function RolesTab() {
             developers run setup, plan their own work, and run the board without approving plans. Try switching persona in
             the top bar to see the app reshape around the role.
           </p>
-        </section>
-        <section className="panel p-5">
+        </GlassPanel>
+        <GlassPanel as="section" className="p-5">
           <p className="eyebrow text-mint">Audited by default</p>
           <p className="mt-2 text-xs leading-relaxed text-muted">
             Plan reviews, approval decisions, role changes, and invitations write an activity
             record. The History tab in Approvals shows the decision trail to supervisors and the
             people involved.
           </p>
-        </section>
+        </GlassPanel>
       </div>
     </div>
   );

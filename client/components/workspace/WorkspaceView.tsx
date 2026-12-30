@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   ArrowRight,
   ChevronRight,
@@ -44,6 +44,7 @@ import {
 import { useAppStore } from "@/lib/store";
 import type { Task, TaskStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { GlassPanel } from "@/components/glass/glass-panel";
 
 export function WorkspaceView() {
   const state = useAppStore();
@@ -91,7 +92,7 @@ export function WorkspaceView() {
           title="Own the work."
           description="Responsibilities say what you're accountable for. Tasks are the work in motion."
         />
-        <div className="panel-raised">
+        <GlassPanel className="">
           <EmptyState
             icon={ListTodo}
             title="No active sprint yet"
@@ -102,7 +103,7 @@ export function WorkspaceView() {
               </Link>
             }
           />
-        </div>
+        </GlassPanel>
       </>
     );
   }
@@ -167,19 +168,19 @@ export function WorkspaceView() {
         </div>
 
         {responsibilities.length === 0 ? (
-          <div className="panel mt-3">
+          <GlassPanel className="mt-3">
             <EmptyState
               icon={Lightbulb}
               title="No responsibilities yet"
               description="Once your lead assigns your domain for this sprint, it will show up here."
             />
-          </div>
+          </GlassPanel>
         ) : (
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
             {responsibilities.map((responsibility) => {
               const stats = getTaskStatsForResponsibility(state, responsibility.id);
               return (
-                <article key={responsibility.id} className="panel p-4 sm:p-5">
+                <GlassPanel as="article" key={responsibility.id} className="p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="text-sm font-medium leading-snug text-ink">
@@ -213,7 +214,7 @@ export function WorkspaceView() {
                       {stats.progress}%
                     </span>
                   </div>
-                </article>
+                </GlassPanel>
               );
             })}
           </div>
@@ -221,7 +222,7 @@ export function WorkspaceView() {
       </section>
 
       <div className="mt-6 grid gap-4 xl:grid-cols-12">
-        <section className="panel p-4 sm:p-5 xl:col-span-8" aria-labelledby="tasks-title">
+        <GlassPanel as="section" className="p-4 sm:p-5 xl:col-span-8" aria-labelledby="tasks-title">
           <div className="flex items-center justify-between gap-3">
             <h2 id="tasks-title" className="text-sm font-medium text-ink">
               Tasks
@@ -307,10 +308,10 @@ export function WorkspaceView() {
               </div>
             ))}
           </div>
-        </section>
+        </GlassPanel>
 
         <div className="space-y-4 xl:col-span-4">
-          <section className="panel p-4 sm:p-5" aria-labelledby="your-blockers-title">
+          <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="your-blockers-title">
             <h2 id="your-blockers-title" className="text-sm font-medium text-ink">
               Your blockers
             </h2>
@@ -341,10 +342,10 @@ export function WorkspaceView() {
                 })}
               </ul>
             )}
-          </section>
+          </GlassPanel>
 
           {teamBlockers.length > 0 ? (
-            <section className="panel p-4 sm:p-5" aria-labelledby="team-blockers-title">
+            <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="team-blockers-title">
               <h2 id="team-blockers-title" className="text-sm font-medium text-ink">
                 Team blockers
               </h2>
@@ -375,10 +376,10 @@ export function WorkspaceView() {
                   );
                 })}
               </ul>
-            </section>
+            </GlassPanel>
           ) : null}
 
-          <section className="panel p-4 sm:p-5" aria-labelledby="recent-updates-title">
+          <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="recent-updates-title">
             <h2 id="recent-updates-title" className="text-sm font-medium text-ink">
               Recent updates
             </h2>
@@ -419,7 +420,7 @@ export function WorkspaceView() {
                 })}
               </ol>
             )}
-          </section>
+          </GlassPanel>
         </div>
       </div>
 

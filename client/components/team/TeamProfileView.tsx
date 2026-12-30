@@ -62,6 +62,7 @@ import { PERMISSION_MATRIX } from "@/lib/permissions";
 import { useAppStore } from "@/lib/store";
 import type { GoalTone } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { GlassPanel } from "@/components/glass/glass-panel";
 
 const BADGE_ICONS: Record<string, LucideIcon> = {
   "git-commit": GitCommitHorizontal,
@@ -111,13 +112,13 @@ export function TeamProfileView({ userId }: { userId: string }) {
             </Link>
           }
         />
-        <div className="panel-raised">
+        <GlassPanel className="">
           <EmptyState
             icon={Users}
             title="Profile not found"
             description="Head back to the team view and choose a member from the list."
           />
-        </div>
+        </GlassPanel>
       </>
     );
   }
@@ -198,7 +199,7 @@ export function TeamProfileView({ userId }: { userId: string }) {
       />
 
       {/* Profile hero */}
-      <section className="panel-raised relative overflow-hidden p-5 sm:p-6">
+      <GlassPanel as="section" className="relative overflow-hidden p-5 sm:p-6">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-24 -top-36 size-80 rounded-full bg-mint/[0.065] blur-3xl"
@@ -244,13 +245,13 @@ export function TeamProfileView({ userId }: { userId: string }) {
             </div>
           ) : null}
         </div>
-      </section>
+      </GlassPanel>
 
       {isDeveloper ? (
         <div className="mt-4 grid gap-4 xl:grid-cols-12">
           <div className="space-y-4 xl:col-span-8">
             {/* Responsibilities */}
-            <section className="panel-raised p-5 sm:p-6" aria-labelledby="profile-responsibilities-title">
+            <GlassPanel as="section" className="p-5 sm:p-6" aria-labelledby="profile-responsibilities-title">
               <SectionHeader
                 id="profile-responsibilities-title"
                 eyebrow="Domain of accountability"
@@ -324,10 +325,10 @@ export function TeamProfileView({ userId }: { userId: string }) {
                   })}
                 </div>
               )}
-            </section>
+            </GlassPanel>
 
             {/* Current tasks */}
-            <section className="panel-raised p-5 sm:p-6" aria-labelledby="profile-tasks-title">
+            <GlassPanel as="section" className="p-5 sm:p-6" aria-labelledby="profile-tasks-title">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p id="profile-tasks-title" className="eyebrow">
@@ -414,12 +415,12 @@ export function TeamProfileView({ userId }: { userId: string }) {
                   })}
                 </ul>
               )}
-            </section>
+            </GlassPanel>
           </div>
 
           {/* Side rail */}
           <div className="space-y-4 xl:col-span-4">
-            <section className="panel-raised p-5 sm:p-6" aria-labelledby="profile-recognition-title">
+            <GlassPanel as="section" className="p-5 sm:p-6" aria-labelledby="profile-recognition-title">
               <div className="flex items-center justify-between gap-3">
                 <p id="profile-recognition-title" className="eyebrow flex items-center gap-2">
                   <Award className="size-3.5 text-mint" aria-hidden="true" />
@@ -513,10 +514,10 @@ export function TeamProfileView({ userId }: { userId: string }) {
                   </ul>
                 )}
               </div>
-            </section>
+            </GlassPanel>
 
             {completedSprints.length > 0 ? (
-              <section className="panel p-5 sm:p-6" aria-labelledby="profile-history-title">
+              <GlassPanel as="section" className="p-5 sm:p-6" aria-labelledby="profile-history-title">
                 <p id="profile-history-title" className="eyebrow">
                   Sprint history
                 </p>
@@ -546,7 +547,7 @@ export function TeamProfileView({ userId }: { userId: string }) {
                     );
                   })}
                 </ul>
-              </section>
+              </GlassPanel>
             ) : null}
 
             <p className="px-2 text-[11px] leading-relaxed text-faint">
@@ -557,7 +558,7 @@ export function TeamProfileView({ userId }: { userId: string }) {
         </div>
       ) : (
         <div className="mt-4 grid gap-4 xl:grid-cols-12">
-          <section className="panel-raised p-5 sm:p-6 xl:col-span-7" aria-labelledby="profile-access-title">
+          <GlassPanel as="section" className="p-5 sm:p-6 xl:col-span-7" aria-labelledby="profile-access-title">
             <p id="profile-access-title" className="eyebrow text-mint">
               Role &amp; access
             </p>
@@ -589,10 +590,10 @@ export function TeamProfileView({ userId }: { userId: string }) {
                   ? "Supervisors provide non-technical oversight: they review plans, decide approval requests, and follow team signals."
                   : "Developers own their weekly plans, tasks, blockers, and approval requests; they do not manage the workspace."}
             </p>
-          </section>
+          </GlassPanel>
 
           <div className="space-y-4 xl:col-span-5">
-            <section className="panel-raised p-5 sm:p-6" aria-labelledby="profile-activity-title">
+            <GlassPanel as="section" className="p-5 sm:p-6" aria-labelledby="profile-activity-title">
               <div className="flex items-center justify-between gap-3">
                 <p id="profile-activity-title" className="eyebrow">
                   Recent activity
@@ -626,9 +627,9 @@ export function TeamProfileView({ userId }: { userId: string }) {
                   ))}
                 </ol>
               )}
-            </section>
+            </GlassPanel>
 
-            <section className="panel p-5 sm:p-6">
+            <GlassPanel as="section" className="p-5 sm:p-6">
               <p className="eyebrow">Team &amp; workspace</p>
               <dl className="mt-4 space-y-3 text-xs">
                 <div className="flex items-center justify-between gap-3">
@@ -668,7 +669,7 @@ export function TeamProfileView({ userId }: { userId: string }) {
                 Supervisors do not earn XP or badges. Recognition belongs to the lead developer
                 and developers doing the delivery work.
               </p>
-            </section>
+            </GlassPanel>
           </div>
         </div>
       )}

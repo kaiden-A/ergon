@@ -3,6 +3,8 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
+import { useGlassPortalContainer } from "@/components/glass/ergon-scene";
+import { GlassPane } from "@/components/neoteric/glass-pane";
 import { cn } from "@/lib/utils";
 
 export const Dialog = DialogPrimitive.Root;
@@ -21,7 +23,7 @@ function CloseButton({ className }: { className?: string }) {
   return (
     <DialogPrimitive.Close
       className={cn(
-        "absolute right-4 top-4 z-10 inline-flex size-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-tint/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60",
+        "absolute right-4 top-4 z-10 inline-flex size-8 items-center justify-center rounded-[11px] text-muted transition-colors hover:bg-tint/[0.09] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60",
         className,
       )}
       aria-label="Close dialog"
@@ -39,18 +41,24 @@ export function DialogContent({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
   hideClose?: boolean;
 }) {
+  const flush = className?.split(/\s+/).includes("p-0");
+  const portalContainer = useGlassPortalContainer();
   return (
-    <DialogPrimitive.Portal>
+    <DialogPrimitive.Portal container={portalContainer ?? undefined}>
       <Overlay />
-      <DialogPrimitive.Content
-        className={cn(
-          "animate-dialog fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line-strong bg-surface p-5 shadow-pop focus:outline-none sm:p-6",
-          className,
-        )}
-        {...props}
-      >
-        {children}
-        {hideClose ? null : <CloseButton />}
+      <DialogPrimitive.Content asChild {...props}>
+        <GlassPane
+          radius={28}
+          style={{ position: "fixed" }}
+          className={cn(
+            "animate-dialog fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto focus:outline-none",
+            flush ? "p-0" : "p-5 sm:p-6",
+            className,
+          )}
+        >
+          {children}
+          {hideClose ? null : <CloseButton />}
+        </GlassPane>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );
@@ -66,21 +74,26 @@ export function SheetContent({
   side?: "left" | "right";
   hideClose?: boolean;
 }) {
+  const portalContainer = useGlassPortalContainer();
   return (
-    <DialogPrimitive.Portal>
+    <DialogPrimitive.Portal container={portalContainer ?? undefined}>
       <Overlay />
-      <DialogPrimitive.Content
-        className={cn(
-          "fixed inset-y-0 z-50 flex h-full w-full max-w-md flex-col border-line bg-surface shadow-pop focus:outline-none",
-          side === "right"
-            ? "animate-sheet-right right-0 border-l"
-            : "animate-sheet-left left-0 border-r",
-          className,
-        )}
-        {...props}
-      >
-        {children}
-        {hideClose ? null : <CloseButton className="right-4 top-4" />}
+      <DialogPrimitive.Content asChild {...props}>
+        <GlassPane
+          radius={28}
+          style={{ position: "fixed" }}
+          className={cn(
+            "z-50 flex w-[calc(100vw-1rem)] flex-col overflow-hidden focus:outline-none",
+            "bottom-2 top-2",
+            side === "right"
+              ? "animate-sheet-right right-2 max-w-md"
+              : "animate-sheet-left left-2 max-w-[310px]",
+            className,
+          )}
+        >
+          {children}
+          {hideClose ? null : <CloseButton className="right-4 top-4" />}
+        </GlassPane>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

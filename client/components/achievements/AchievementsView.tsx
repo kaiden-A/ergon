@@ -35,6 +35,7 @@ import { TONE_CHIP, fmtDate, fmtDateTime, relativeTime } from "@/lib/format";
 import { useAppStore } from "@/lib/store";
 import type { GoalTone, XpRuleId } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { GlassPanel } from "@/components/glass/glass-panel";
 
 const BADGE_ICONS: Record<string, LucideIcon> = {
   "git-commit": GitCommitHorizontal,
@@ -122,7 +123,7 @@ function DeveloperAchievements({ userId }: { userId: string }) {
 
   return (
     <>
-      <section className="panel flex flex-col gap-5 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between" aria-label="Your momentum">
+      <GlassPanel as="section" className="flex flex-col gap-5 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between" aria-label="Your momentum">
         <div className="flex items-center gap-4">
           <RingProgress
             value={level.progress}
@@ -151,7 +152,7 @@ function DeveloperAchievements({ userId }: { userId: string }) {
           <MiniStat value={`${streak.planningCount} wk`} label="Plan streak" />
           <MiniStat value={`${streak.reviewCount} wk`} label="Reflection streak" />
         </div>
-      </section>
+      </GlassPanel>
 
       <section className="mt-6" aria-labelledby="badges-title">
         <SectionHeader
@@ -217,7 +218,7 @@ function DeveloperAchievements({ userId }: { userId: string }) {
         </div>
       </section>
 
-      <section className="panel mt-6" aria-labelledby="ledger-title">
+      <GlassPanel as="section" className="mt-6" aria-labelledby="ledger-title">
         <details className="group">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[14px] px-4 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60 sm:px-5 [&::-webkit-details-marker]:hidden">
             <div>
@@ -269,7 +270,7 @@ function DeveloperAchievements({ userId }: { userId: string }) {
             )}
           </div>
         </details>
-      </section>
+      </GlassPanel>
     </>
   );
 }
@@ -299,7 +300,7 @@ function TeamRecognition() {
 
   return (
     <div className="grid gap-4 xl:grid-cols-12">
-      <section className="panel p-4 sm:p-5 xl:col-span-8" aria-labelledby="recognition-title">
+      <GlassPanel as="section" className="p-4 sm:p-5 xl:col-span-8" aria-labelledby="recognition-title">
         <div className="flex items-center justify-between gap-3">
           <h2 id="recognition-title" className="text-sm font-medium text-ink">
             Recent recognition
@@ -340,10 +341,10 @@ function TeamRecognition() {
           })}
         </ul>
         )}
-      </section>
+      </GlassPanel>
 
       <aside className="space-y-4 xl:col-span-4">
-        <section className="panel p-4 sm:p-5" aria-labelledby="team-momentum-title">
+        <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="team-momentum-title">
           <h2 id="team-momentum-title" className="text-sm font-medium text-ink">
             Team momentum
           </h2>
@@ -357,14 +358,14 @@ function TeamRecognition() {
           <p className="mt-4 border-t border-line pt-3.5 text-xs leading-relaxed text-muted">
             Individual XP totals stay private. Recognition is public; comparison is not.
           </p>
-        </section>
+        </GlassPanel>
 
-        <section className="panel p-4 sm:p-5">
+        <GlassPanel as="section" className="p-4 sm:p-5">
           <p className="text-xs leading-relaxed text-muted">
             Recognising consistency, ownership, and helping unblock others keeps the incentive
             aligned with the work — not with closing the most tickets.
           </p>
-        </section>
+        </GlassPanel>
       </aside>
     </div>
   );

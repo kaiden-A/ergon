@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   DndContext,
   DragOverlay,
@@ -74,6 +74,7 @@ import { useAppStore } from "@/lib/store";
 import type { ObjectiveRow } from "@/lib/domain";
 import type { Priority, Task, TaskStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { GlassPanel } from "@/components/glass/glass-panel";
 
 const COLUMN_EMPTY: Record<TaskStatus, string> = {
   backlog: "Ideas and not-yet-scheduled work live here.",
@@ -321,13 +322,13 @@ export function BoardView() {
             ) : undefined
           }
         />
-        <div className="panel-raised">
+        <GlassPanel className="">
           <EmptyState
             icon={CalendarDays}
             title="No sprints yet"
             description="A sprint starts with outcomes, not a backlog full of instructions. Create the first one to open the board."
           />
-        </div>
+        </GlassPanel>
         <NewSprintDialog
           open={sprintDialogOpen}
           onOpenChange={(open) => updateParams({ newSprint: open ? "1" : null })}
@@ -399,7 +400,7 @@ export function BoardView() {
         </div>
       ) : null}
 
-      <section className="panel p-3" aria-label="Board controls">
+      <GlassPanel as="section" className="p-3" aria-label="Board controls">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[150px] flex-1 sm:w-56 sm:flex-none">
             <label htmlFor="board-search" className="sr-only">
@@ -614,7 +615,7 @@ export function BoardView() {
             </div>
           </div>
         ) : null}
-      </section>
+      </GlassPanel>
 
       <p className="mt-2 text-xs text-faint lg:hidden">
         Swipe sideways for more columns.
@@ -763,14 +764,14 @@ function BoardColumn({
   const list = tasks;
   const today = dateOnly(state.demoNow);
   return (
-    <section
+    <GlassPanel
+      as="section"
       ref={setNodeRef}
+      radius={22}
       aria-label={`${meta.label} column, ${list.length} tasks shown`}
       className={cn(
-        "flex min-h-[520px] min-w-[224px] flex-1 flex-col rounded-2xl border bg-tint/[0.025] transition-[border-color,background-color,box-shadow] duration-150",
-        isOver && canEdit
-          ? "border-mint/45 bg-mint/[0.035]"
-          : "border-line",
+        "flex min-h-[520px] min-w-[224px] flex-1 flex-col transition-[outline-color] duration-150",
+        isOver && canEdit && "outline outline-2 -outline-offset-2 outline-mint/60",
       )}
     >
       <header className="flex items-center justify-between gap-2 px-3 pb-3 pt-3.5">
@@ -839,7 +840,7 @@ function BoardColumn({
           </button>
         ) : null}
       </div>
-    </section>
+    </GlassPanel>
   );
 }
 

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored Neoteric UI source, installed verbatim through the shadcn registry.
+    "components/neoteric/**",
   ]),
 ]);
 

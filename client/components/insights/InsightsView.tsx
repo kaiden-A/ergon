@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   CheckCircle2,
   CircleDot,
@@ -55,6 +55,8 @@ import { can } from "@/lib/permissions";
 import { useAppStore } from "@/lib/store";
 import type { GoalTone, Retrospective, Sprint } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { GlassPanel } from "@/components/glass/glass-panel";
+import { GlassButton } from "@/components/neoteric/glass-button";
 
 const STATUS_LABEL: Record<string, { label: string; tone: GoalTone }> = {
   done: { label: "Delivered", tone: "mint" },
@@ -98,13 +100,13 @@ export function InsightsView() {
           title="Team insights"
           description="Signals to help you remove obstacles and improve the system — never to rank people."
         />
-        <div className="panel-raised">
+        <GlassPanel className="">
           <EmptyState
             icon={Target}
             title="No active sprint to look at"
             description="Once a sprint is under way, objectives, participation, blockers, and retrospectives will appear here."
           />
-        </div>
+        </GlassPanel>
       </>
     );
   }
@@ -165,8 +167,8 @@ export function InsightsView() {
         }
       />
 
-      <section
-        className="panel grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x"
+      <GlassPanel as="section"
+        className="grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x"
         aria-label="Team summary"
       >
         <div className="p-4 sm:p-5">
@@ -214,11 +216,11 @@ export function InsightsView() {
             {resolvedBlockers.length} resolved this sprint
           </p>
         </div>
-      </section>
+      </GlassPanel>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-12">
         <div className="space-y-4 xl:col-span-8">
-          <section className="panel p-4 sm:p-5" aria-labelledby="objectives-title">
+          <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="objectives-title">
             <div className="flex items-center justify-between gap-3">
               <h2 id="objectives-title" className="text-sm font-medium text-ink">
                 Objectives
@@ -263,10 +265,10 @@ export function InsightsView() {
                 );
               })}
             </ol>
-          </section>
+          </GlassPanel>
 
           {currentWeek ? (
-            <section className="panel p-4 sm:p-5" aria-labelledby="participation-title">
+            <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="participation-title">
               <div className="flex items-center justify-between gap-3">
                 <h2 id="participation-title" className="text-sm font-medium text-ink">
                   Planning this week
@@ -284,11 +286,11 @@ export function InsightsView() {
                 weekStart={currentWeek.weekStart}
                 reviewWeekStart={previousWeek?.weekStart}
               />
-            </section>
+            </GlassPanel>
           ) : null}
 
           {unfinished.length > 0 ? (
-            <section className="panel p-4 sm:p-5" aria-labelledby="unfinished-title">
+            <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="unfinished-title">
               <div className="flex items-center justify-between gap-3">
                 <h2 id="unfinished-title" className="text-sm font-medium text-ink">
                   Unfinished commitments
@@ -325,12 +327,12 @@ export function InsightsView() {
                   </li>
                 ))}
               </ul>
-            </section>
+            </GlassPanel>
           ) : null}
         </div>
 
         <div className="space-y-4 xl:col-span-4">
-          <section className="panel p-4 sm:p-5" aria-labelledby="blockers-insight-title">
+          <GlassPanel as="section" className="p-4 sm:p-5" aria-labelledby="blockers-insight-title">
             <div className="flex items-center justify-between gap-3">
               <h2 id="blockers-insight-title" className="text-sm font-medium text-ink">
                 Open blockers
@@ -369,9 +371,9 @@ export function InsightsView() {
                 })}
               </ul>
             )}
-          </section>
+          </GlassPanel>
 
-          <details className="panel group">
+          <GlassPanel as="details" className="group">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60 sm:px-5 [&::-webkit-details-marker]:hidden">
               <div>
                 <h2 className="text-sm font-medium text-ink">Work distribution</h2>
@@ -408,7 +410,7 @@ export function InsightsView() {
                 </ul>
               )}
             </div>
-          </details>
+          </GlassPanel>
         </div>
       </div>
 
@@ -423,9 +425,13 @@ export function InsightsView() {
             </p>
           </div>
           {canStartRetro && !activeRetro ? (
-            <Button variant="secondary" size="sm" onClick={() => setRetroOpen(true)}>
+            <GlassButton
+              radius={18}
+              style={{ height: 36, padding: "0 16px", fontSize: 12 }}
+              onClick={() => setRetroOpen(true)}
+            >
               Start retrospective
-            </Button>
+            </GlassButton>
           ) : null}
         </div>
 
@@ -439,9 +445,9 @@ export function InsightsView() {
           ) : null}
 
           {retrospectives.length === 0 ? (
-            <p className="panel px-4 py-6 text-xs text-muted">
+            <GlassPanel as="p" className="px-4 py-6 text-xs text-muted">
               No retrospectives recorded yet.
-            </p>
+            </GlassPanel>
           ) : (
             retrospectives.map((retro) => {
               const retroSprint = getSprint(state, retro.sprintId);
@@ -468,7 +474,7 @@ function RetroCard({
   const status = RETRO_STATUS_LABEL[retro.status];
   const isActive = sprint.status === "active";
   return (
-    <article className="panel-raised overflow-hidden">
+    <GlassPanel as="article" className="overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -572,7 +578,7 @@ function RetroCard({
           </div>
         </div>
       </div>
-    </article>
+    </GlassPanel>
   );
 }
 

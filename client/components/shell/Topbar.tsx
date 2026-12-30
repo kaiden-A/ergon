@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -7,12 +8,15 @@ import {
   Building2,
   Check,
   ChevronDown,
+  Download,
   Menu,
   Moon,
   RotateCcw,
   Sun,
   UserRound,
 } from "lucide-react";
+import { GlassPane } from "@/components/neoteric/glass-pane";
+import { InstallDialog } from "@/components/pwa/InstallDialog";
 import { BrandMark } from "@/components/shell/Brand";
 import { Avatar } from "@/components/ui/avatar";
 import {
@@ -32,6 +36,7 @@ import {
 } from "@/lib/domain";
 import { ROLE_LABELS } from "@/lib/format";
 import { isPathAllowed, navItemForPath } from "@/lib/navigation";
+import { usePwa } from "@/lib/pwa";
 import { useAppStore } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -49,6 +54,8 @@ export function Topbar({
   const router = useRouter();
   const state = useAppStore();
   const { theme, toggleTheme } = useTheme();
+  const pwa = usePwa();
+  const [installOpen, setInstallOpen] = useState(false);
   const user = getUser(state, state.currentUserId) ?? state.users[0];
   const unread = getUnreadCount(state, user.id);
   const activeTeam = getActiveTeam(state);
@@ -71,7 +78,12 @@ export function Topbar({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-line bg-canvas/85 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+    <div className="sticky top-2 z-30 mx-2 mb-2 lg:top-3 lg:mx-0 lg:mb-3">
+      <GlassPane
+        as="header"
+        radius={22}
+        className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4"
+      >
       <div className="flex min-w-0 items-center gap-2.5">
         <button
           type="button"
@@ -160,6 +172,24 @@ export function Topbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        {pwa.standalone || pwa.installed ? null : (
+          <button
+            type="button"
+            onClick={() => setInstallOpen(true)}
+            aria-label="Install app"
+            title="Install ERGON on this device"
+            className="relative inline-flex size-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-tint/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
+          >
+            <Download className="size-4" aria-hidden="true" />
+            {pwa.canInstall ? (
+              <span
+                className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-mint"
+                aria-hidden="true"
+              />
+            ) : null}
+          </button>
+        )}
+
         <button
           type="button"
           onClick={toggleTheme}
@@ -262,6 +292,9 @@ export function Topbar({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-    </header>
+      </GlassPane>
+
+      <InstallDialog open={installOpen} onOpenChange={setInstallOpen} />
+    </div>
   );
 }

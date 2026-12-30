@@ -30,8 +30,7 @@
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --sidebar-width: 220px;
-  --radius-panel: 14px;
+  --sidebar-width: 236px;
 
   --theme-canvas: #090d0c;
   --theme-surface: #101614;
@@ -58,7 +57,6 @@
   --theme-selection-bg: rgba(141, 226, 176, 0.28);
   --theme-selection-ink: #f4faf6;
   --shadow-color: rgba(0, 0, 0, 0.6);
-  --shadow-pop: 0 24px 60px -24px var(--shadow-color);
 }
 
 :root[data-theme="light"] {
@@ -89,7 +87,6 @@
   --theme-selection-bg: rgba(21, 122, 84, 0.18);
   --theme-selection-ink: #141b17;
   --shadow-color: rgba(24, 34, 28, 0.16);
-  --shadow-pop: 0 24px 60px -30px var(--shadow-color);
 }
 
 * {
@@ -167,20 +164,6 @@ textarea {
     color: var(--color-faint);
   }
 
-  .panel,
-  .panel-raised {
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-panel);
-    background: var(--color-surface);
-  }
-
-  .panel-raised {
-    box-shadow: none;
-  }
-
-  .shadow-pop {
-    box-shadow: var(--shadow-pop);
-  }
 }
 
 .text-balance {
@@ -358,16 +341,126 @@ select option {
   color: var(--theme-ink);
 }
 
+/* ------------------------------------------------------------------------- */
+/* Neoteric glass integration                                                */
+/* ------------------------------------------------------------------------- */
+
+.ergon-scene {
+  isolation: isolate;
+}
+
+.ergon-scene > .glass-scene-canvas {
+  pointer-events: none;
+}
+
+.ergon-scene > .ergon-shell {
+  position: relative;
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
+}
+
+@media (min-width: 1024px) {
+  .ergon-scene > .ergon-shell {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+  }
+}
+
+/* In the installed iOS app the status bar is translucent; lift the shell below it. */
+@media (display-mode: standalone) and (max-width: 1023px) {
+  .ergon-scene > .ergon-shell {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+  }
+}
+
+/* Inside a pane, ERGON's semantic tokens follow the glass rather than the page. */
+.glass-pane[data-glass="dark"] {
+  --theme-ink: var(--glass-ink);
+  --theme-muted: rgb(255 255 255 / 0.74);
+  --theme-faint: rgb(255 255 255 / 0.56);
+  --theme-line: rgb(255 255 255 / 0.13);
+  --theme-line-strong: rgb(255 255 255 / 0.24);
+  --theme-surface: rgb(255 255 255 / 0.075);
+  --theme-raised: rgb(255 255 255 / 0.1);
+  --theme-hover: rgb(255 255 255 / 0.12);
+  --theme-control: rgb(255 255 255 / 0.14);
+  --theme-canvas: rgb(3 12 9 / 0.42);
+  --theme-tint: #ffffff;
+  --theme-rail: transparent;
+  --theme-accent-contrast: #07130d;
+  --theme-overlay: rgba(2, 8, 6, 0.6);
+  --theme-scrollbar: rgb(255 255 255 / 0.2);
+  --theme-selection-bg: rgb(141 226 176 / 0.3);
+  --theme-selection-ink: #ffffff;
+  --shadow-color: rgba(0, 0, 0, 0.42);
+}
+
+.glass-pane[data-glass="light"] {
+  --theme-ink: var(--glass-ink);
+  --theme-muted: rgb(13 14 18 / 0.72);
+  --theme-faint: rgb(13 14 18 / 0.55);
+  --theme-line: rgb(13 14 18 / 0.13);
+  --theme-line-strong: rgb(13 14 18 / 0.24);
+  --theme-surface: rgb(255 255 255 / 0.38);
+  --theme-raised: rgb(255 255 255 / 0.52);
+  --theme-hover: rgb(13 14 18 / 0.07);
+  --theme-control: rgb(255 255 255 / 0.68);
+  --theme-canvas: rgb(255 255 255 / 0.35);
+  --theme-tint: #0d0e12;
+  --theme-rail: transparent;
+  --theme-accent-contrast: #ffffff;
+  --theme-overlay: rgba(18, 26, 22, 0.3);
+  --theme-scrollbar: rgb(13 14 18 / 0.2);
+  --theme-selection-bg: rgb(21 122 84 / 0.2);
+  --theme-selection-ink: #141b17;
+  --shadow-color: rgba(24, 34, 28, 0.14);
+}
+
+.ergon-panel {
+  color: var(--theme-ink);
+}
+
+.ergon-scene .ergon-panel {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.06),
+    inset 0 1px 0 rgb(255 255 255 / 0.11),
+    0 18px 44px -30px rgb(0 0 0 / 0.65);
+}
+
+.glass-pane[data-glass="light"].ergon-panel {
+  box-shadow:
+    inset 0 0 0 1px rgb(13 14 18 / 0.055),
+    inset 0 1px 0 rgb(255 255 255 / 0.75),
+    0 18px 44px -32px rgb(24 34 28 / 0.24);
+}
+
+.ergon-scene .ergon-toaster {
+  z-index: 80;
+  bottom: calc(env(safe-area-inset-bottom) + 92px);
+}
+
+@media (min-width: 1024px) {
+  .ergon-scene .ergon-toaster {
+    bottom: 24px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .animate-fade-in,
+  .animate-rise,
+  .animate-pop,
+  .animate-sheet-right,
+  .animate-sheet-left,
+  .animate-dialog,
+  .animate-toast-in,
+  .animate-pulse-once,
+  .animate-shimmer {
+    animation: none !important;
   }
 }

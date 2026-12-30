@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   CalendarDays,
   CheckCircle2,
@@ -47,6 +47,7 @@ import { can } from "@/lib/permissions";
 import { useAppStore } from "@/lib/store";
 import type { TimelineEmail, TimelinePhase } from "@/lib/types";
 import { clamp, cn } from "@/lib/utils";
+import { GlassPanel } from "@/components/glass/glass-panel";
 
 const PHASE_STATUS: Record<
   ReturnType<typeof getTimelinePhaseStatus>,
@@ -139,7 +140,7 @@ export function TimelineView() {
           title="Where are we now?"
           description="A shared six-month roadmap for the team."
         />
-        <div className="panel-raised">
+        <GlassPanel className="">
           <EmptyState
             icon={Milestone}
             title="Create a team first"
@@ -150,7 +151,7 @@ export function TimelineView() {
               </Link>
             }
           />
-        </div>
+        </GlassPanel>
       </>
     );
   }
@@ -173,7 +174,7 @@ export function TimelineView() {
 
       {phases.length === 0 ? (
         <>
-          <div className="panel-raised">
+          <GlassPanel className="">
             <EmptyState
               icon={Milestone}
               title="No timeline yet"
@@ -191,7 +192,7 @@ export function TimelineView() {
                 ) : undefined
               }
             />
-          </div>
+          </GlassPanel>
           <TimelineEmailIntro className="mt-4" />
         </>
       ) : (
@@ -200,7 +201,7 @@ export function TimelineView() {
             className="grid gap-4 lg:grid-cols-2"
             aria-label="Where the team is now"
           >
-            <article className="panel-raised relative overflow-hidden p-5 sm:p-6">
+            <GlassPanel as="article" className="relative overflow-hidden p-5 sm:p-6">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -right-16 -top-20 size-48 rounded-full bg-mint/[0.07] blur-3xl"
@@ -275,10 +276,10 @@ export function TimelineView() {
                   </div>
                 </div>
               </div>
-            </article>
+            </GlassPanel>
 
             {highlightedPhase ? (
-              <article className="panel-raised relative overflow-hidden p-5 sm:p-6">
+              <GlassPanel as="article" className="relative overflow-hidden p-5 sm:p-6">
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute -right-16 -top-20 size-48 rounded-full bg-amber/[0.07] blur-3xl"
@@ -307,9 +308,9 @@ export function TimelineView() {
                     developer or supervisor can move it at any time.
                   </p>
                 </div>
-              </article>
+              </GlassPanel>
             ) : (
-              <article className="panel-raised flex flex-col justify-between p-5 sm:p-6">
+              <GlassPanel as="article" className="flex flex-col justify-between p-5 sm:p-6">
                 <div>
                   <p className="eyebrow flex items-center gap-1.5 text-amber">
                     <Star className="size-3" aria-hidden="true" />
@@ -327,7 +328,7 @@ export function TimelineView() {
                 <p className="mt-4 text-[11px] leading-relaxed text-faint">
                   Highlighting is a focus signal, not a status change.
                 </p>
-              </article>
+              </GlassPanel>
             )}
           </section>
 
@@ -360,13 +361,15 @@ export function TimelineView() {
                         status === "upcoming" && "bg-violet",
                       )}
                     />
-                    <article
+                    <GlassPanel
+                      as="article"
+                      radius={20}
                       className={cn(
-                        "rounded-[14px] border p-4 sm:p-5",
-                        status === "current"
-                          ? "border-mint/30 bg-mint/[0.035]"
-                          : "border-line bg-surface",
-                        phase.highlighted && "ring-1 ring-amber/25",
+                        "p-4 sm:p-5",
+                        phase.highlighted
+                          ? "outline outline-1 -outline-offset-1 outline-amber/35"
+                          : status === "current" &&
+                              "outline outline-1 -outline-offset-1 outline-mint/30",
                       )}
                       aria-label={`${phase.title} phase`}
                     >
@@ -470,7 +473,7 @@ export function TimelineView() {
                           </div>
                         ) : null}
                       </div>
-                    </article>
+                    </GlassPanel>
                   </li>
                 );
               })}
@@ -479,7 +482,7 @@ export function TimelineView() {
 
           <section className="mt-8 grid gap-4 xl:grid-cols-12" aria-labelledby="timeline-emails-title">
             <div className="xl:col-span-5">
-              <div className="panel h-full p-5 sm:p-6">
+              <GlassPanel className="h-full p-5 sm:p-6">
                 <p className="eyebrow flex items-center gap-1.5 text-mint">
                   <Mail className="size-3.5" aria-hidden="true" />
                   Phase email reminders
@@ -497,10 +500,10 @@ export function TimelineView() {
                   notifications to every team member, and records the recipients. No real email
                   leaves the browser.
                 </p>
-              </div>
+              </GlassPanel>
             </div>
             <div className="xl:col-span-7">
-              <div className="panel h-full p-5 sm:p-6">
+              <GlassPanel className="h-full p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="eyebrow">Sent log</p>
@@ -522,7 +525,7 @@ export function TimelineView() {
                     ))}
                   </ul>
                 )}
-              </div>
+              </GlassPanel>
             </div>
           </section>
         </>
@@ -546,7 +549,7 @@ export function TimelineView() {
 
 function TimelineEmailIntro({ className }: { className?: string }) {
   return (
-    <div className={cn("panel p-4 sm:p-5", className)}>
+    <GlassPanel className={cn("p-4 sm:p-5", className)}>
       <p className="eyebrow flex items-center gap-1.5 text-mint">
         <Mail className="size-3.5" aria-hidden="true" />
         Phase email reminders
@@ -556,7 +559,7 @@ function TimelineEmailIntro({ className }: { className?: string }) {
         are now. In this prototype, reminders are written to a sent log and delivered as in-app
         notifications.
       </p>
-    </div>
+    </GlassPanel>
   );
 }
 
